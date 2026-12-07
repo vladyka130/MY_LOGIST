@@ -9,6 +9,7 @@
 /build
 /dist
 *.tsbuildinfo
+next-env.d.ts
 
 # Environment & Secrets
 .env

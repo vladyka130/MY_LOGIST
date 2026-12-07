@@ -1,0 +1,11 @@
+// Базова ініціалізація Prisma ORM (T01).
+// Повна модель із 8 сутностей DATA_MODEL.md реалізується у задачі T02.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
