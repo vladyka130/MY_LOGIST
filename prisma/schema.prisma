@@ -1,5 +1,4 @@
-// Базова ініціалізація Prisma ORM (T01).
-// Повна модель із 8 сутностей DATA_MODEL.md реалізується у задачі T02.
+// Схема БД My-LOGIST (відповідає docs/DATA_MODEL.md)
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +7,206 @@ generator client {
 datasource db {
   provider = "sqlite"
   url      = env("DATABASE_URL")
+}
+
+model Vehicle {
+  id                 String   @id @default(uuid())
+  plateNumber        String   @unique
+  trailerPlateNumber String?
+  brand              String
+  model              String
+  year               Int
+  vin                String   @unique
+  currentOdometerKm  Int
+  fuelNormPer100Km   Float
+  status             String   @default("active")
+  notes              String?
+  isArchived         Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  drivers               Driver[]
+  trips                 Trip[]
+  maintenanceRecords    MaintenanceRecord[]
+  financialTransactions FinancialTransaction[]
+
+  @@index([isArchived])
+}
+
+model Driver {
+  id               String   @id @default(uuid())
+  fullName         String
+  phone            String
+  address          String?
+  defaultVehicleId String?
+  defaultVehicle   Vehicle? @relation(fields: [defaultVehicleId], references: [id], onDelete: SetNull)
+  salaryScheme     String
+  salaryRate       Float
+  perDiemRateUah   Float
+  status           String   @default("available")
+  notes            String?
+  isArchived       Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  trips                 Trip[]
+  payouts               DriverPayout[]
+  financialTransactions FinancialTransaction[]
+
+  @@index([isArchived])
+}
+
+model Counterparty {
+  id                 String   @id @default(uuid())
+  name               String
+  edrpou             String?
+  contactPerson      String?
+  phone              String?
+  sourceChannel      String   @default("direct")
+  defaultPaymentForm String   @default("F2")
+  paymentTermsDays   Int      @default(0)
+  isArchived         Boolean  @default(false)
+  createdAt          DateTime @default(now())
+
+  trips                 Trip[]
+  financialTransactions FinancialTransaction[]
+
+  @@index([isArchived])
+}
+
+model Trip {
+  id                 String       @id @default(uuid())
+  tripNumber         String       @unique
+  vehicleId          String
+  vehicle            Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  driverId           String
+  driver             Driver       @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  counterpartyId     String
+  counterparty       Counterparty @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  origin             String
+  destination        String
+  startDate          String
+  endDate            String?
+  tripDays           Int          @default(1)
+  distanceLoadedKm   Int
+  distanceEmptyKm    Int          @default(0)
+  odometerStartKm    Int?
+  odometerEndKm      Int?
+  cargoDescription   String
+  cargoType          String       @default("standard")
+  cargoQuantity      String?
+  weightLoadedTons   Float
+  weightUnloadedTons Float?
+  weightDiffTons     Float        @default(0)
+  shortageNote       String?
+  freightAmount      Float
+  currency           String       @default("UAH")
+  exchangeRate       Float        @default(1)
+  paymentForm        String
+  taxRatePercent     Float
+  status             String       @default("planned")
+  paymentStatus      String       @default("pending")
+  paymentDueDate     String?
+  paidAt             String?
+  totalExpensesUah   Float        @default(0)
+  netProfitUah       Float        @default(0)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+
+  financialTransactions FinancialTransaction[]
+  maintenanceRecords    MaintenanceRecord[]
+  driverPayouts         DriverPayout[]
+
+  @@index([startDate])
+  @@index([paymentStatus])
+  @@index([vehicleId])
+  @@index([driverId])
+  @@index([counterpartyId])
+}
+
+model FinancialTransaction {
+  id                  String             @id @default(uuid())
+  date                String
+  type                String
+  category            String
+  amountUah           Float
+  paymentForm         String
+  status              String             @default("completed")
+  description         String
+  tripId              String?
+  trip                Trip?              @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  vehicleId           String?
+  vehicle             Vehicle?           @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+  driverId            String?
+  driver              Driver?            @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  counterpartyId      String?
+  counterparty        Counterparty?      @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
+  fuelLiters          Float?
+  fuelPricePerLiter   Float?
+  fuelStationName     String?
+  maintenanceRecordId String?            @unique
+  maintenanceRecord   MaintenanceRecord? @relation(fields: [maintenanceRecordId], references: [id], onDelete: SetNull)
+  driverPayoutId      String?            @unique
+  driverPayout        DriverPayout?      @relation(fields: [driverPayoutId], references: [id], onDelete: SetNull)
+  createdAt           DateTime           @default(now())
+
+  @@index([date])
+  @@index([paymentForm])
+  @@index([status])
+  @@index([tripId])
+  @@index([vehicleId])
+}
+
+model MaintenanceRecord {
+  id                 String   @id @default(uuid())
+  vehicleId          String
+  vehicle            Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
+  tripId             String?
+  trip               Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  date               String
+  serviceType        String
+  description        String
+  serviceStationName String?
+  odometerKm         Int
+  partsCostUah       Float    @default(0)
+  laborCostUah       Float    @default(0)
+  totalCostUah       Float
+  paymentForm        String
+  createdAt          DateTime @default(now())
+
+  financialTransaction FinancialTransaction?
+
+  @@index([vehicleId])
+  @@index([tripId])
+}
+
+model DriverPayout {
+  id          String   @id @default(uuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  tripId      String?
+  trip        Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  date        String
+  payoutType  String
+  amountUah   Float
+  paymentForm String
+  isPaid      Boolean  @default(false)
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  financialTransaction FinancialTransaction?
+
+  @@index([driverId])
+  @@index([tripId])
+}
+
+model AppSettings {
+  id                String  @id @default("singleton")
+  companyName       String
+  taxRateF1Percent  Float   @default(20)
+  taxRateF2Percent  Float   @default(5)
+  taxRateF3Percent  Float   @default(0)
+  defaultPerDiemUah Float   @default(500)
+  authPasswordHash  String
+  lastBackupAt      String?
 }
