@@ -277,9 +277,12 @@ export default function FleetPage() {
       title="Модуль «Парк»"
       subtitle="Облік тягачів, пробігів, норм пального та історії ремонтів"
       headerActions={
-        <Button variant="primary" onClick={openCreateModal}>
-          <Plus className="w-4 h-4" />
-          + Додати ТЗ
+        <Button
+          variant="primary"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={openCreateModal}
+        >
+          Додати ТЗ
         </Button>
       }
     >

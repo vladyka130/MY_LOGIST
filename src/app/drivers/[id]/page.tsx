@@ -220,8 +220,11 @@ export default function DriverDetailPage() {
       headerActions={
         <>
           <Link href="/drivers">
-            <Button variant="secondary" size="sm">
-              <ArrowLeft className="w-4 h-4" />
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
+            >
               До водіїв
             </Button>
           </Link>
@@ -229,20 +232,20 @@ export default function DriverDetailPage() {
             <>
               <Button
                 variant="secondary"
+                leftIcon={<Plus className="w-4 h-4" />}
                 onClick={() => {
                   setFieldErrors({});
                   setPayoutModalOpen(true);
                 }}
               >
-                <Plus className="w-4 h-4" />
                 Премія / Виплата / Аванс
               </Button>
               {balance && balance.balanceDueUah > 0 ? (
                 <Button
                   variant="primary"
+                  leftIcon={<CheckCircle2 className="w-4 h-4" />}
                   onClick={() => setSettleModalOpen(true)}
                 >
-                  <CheckCircle2 className="w-4 h-4" />
                   Виплатити залишок ({formatPlainUah(balance.balanceDueUah)})
                 </Button>
               ) : null}

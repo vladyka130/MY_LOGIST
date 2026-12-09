@@ -270,9 +270,12 @@ export default function DriversPage() {
       title="Модуль «Водії»"
       subtitle="База водіїв, схеми нарахування ЗП, відрядні та баланс до виплати"
       headerActions={
-        <Button variant="primary" onClick={openCreateModal}>
-          <Plus className="w-4 h-4" />
-          + Додати водія
+        <Button
+          variant="primary"
+          leftIcon={<Plus className="w-4 h-4" />}
+          onClick={openCreateModal}
+        >
+          Додати водія
         </Button>
       }
     >

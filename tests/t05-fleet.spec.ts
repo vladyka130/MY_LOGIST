@@ -22,7 +22,7 @@ test.describe("T05: Модуль «Парк» (/fleet), ремонти та Soft
     await loginAsOwner(page);
     await page.goto("/fleet");
 
-    await page.getByRole("button", { name: "+ Додати ТЗ" }).click();
+    await page.getByRole("button", { name: "Додати ТЗ" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
 
@@ -58,7 +58,7 @@ test.describe("T05: Модуль «Парк» (/fleet), ремонти та Soft
 
       await expect(page.getByText("AA 4821 KO").first()).toBeVisible();
 
-      await page.getByRole("button", { name: /\+ Додати ремонт \/ ТО/ }).click();
+      await page.getByRole("button", { name: /Додати ремонт \/ ТО/ }).click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
 

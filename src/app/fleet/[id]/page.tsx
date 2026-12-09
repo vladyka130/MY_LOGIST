@@ -190,20 +190,24 @@ export default function VehicleDetailPage() {
       headerActions={
         <>
           <Link href="/fleet">
-            <Button variant="secondary" size="sm">
-              <ArrowLeft className="w-4 h-4" />
+            <Button
+              variant="secondary"
+              size="sm"
+              leftIcon={<ArrowLeft className="w-4 h-4" />}
+            >
               До парку
             </Button>
           </Link>
           {vehicle ? (
             <Button
               variant="primary"
+              leftIcon={<Wrench className="w-4 h-4" />}
               onClick={() => {
                 setFieldErrors({});
                 setMaintModalOpen(true);
               }}
             >
-              <Wrench className="w-4 h-4" />+ Додати ремонт / ТО
+              Додати ремонт / ТО
             </Button>
           ) : null}
         </>
