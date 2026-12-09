@@ -20,3 +20,13 @@ UI-компоненти коректно типізовані. tsc --noEmit пр
 У Antigravity налаштування MCP (~/.gemini/config/mcp_config.json) зберігаються глобально на комп’ютері, а не всередині проєкту.  У корінь проєкту  додано  стандартний .mcp.json (без жодних ключів і паролів — там лише url із project_ref).
 
 Підключення до Supabase MCP працює коректно (проєкт wsmwhvhcidbcjjexrewi із .mcp.json), SQL-міграцію за DATA_MODEL.md успішно застосовано. Застосовано міграцію init_my_logist_schema.Налаштовано зовнішні ключі. Увімкнено Row-Level Security. list_tables: усі 8 таблиць присутні в public, містять очікувані колонки, PK, FK та rls_enabled: true. 
+
+Результати перевірки playwright
+npx playwright test --reporter=list — 4 passed (4.7s) (усі 4 тести зелені).
+npm run lint — без помилок.
+npx tsc --noEmit — без помилок.
+npm test (Vitest) — 8 passed.
+
+Оновлення (база даних, тести) AGENTS.md
+
+ЗРОБИЛЕНО T02 та  протестовано. 
