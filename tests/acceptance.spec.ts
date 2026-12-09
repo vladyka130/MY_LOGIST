@@ -1,10 +1,23 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+async function loginAsOwner(page: Page) {
+  await page.goto("/login");
+  await page
+    .getByLabel("Пароль власника")
+    .fill(process.env.OWNER_INITIAL_PASSWORD ?? "admin1234");
+  await page.getByRole("button", { name: "Увійти" }).click();
+  await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
+}
 
 test.describe("My-LOGIST E2E (поточний стан застосунку)", () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsOwner(page);
+  });
+
   test("AC01: Головна панель відображає KPI-картки та бокове меню модулів", async ({
     page,
   }) => {
-    await page.goto("/");
+    await expect(page).toHaveURL(/\/$/);
 
     const sidebar = page.getByRole("navigation", {
       name: "Основна навігація",

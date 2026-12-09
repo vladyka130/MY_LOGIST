@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Calendar,
   Check,
@@ -268,6 +269,7 @@ function paymentFormLabel(form: PaymentFormCode): string {
 }
 
 export function AppPreviewShell() {
+  const router = useRouter();
   const { showToast } = useToast();
 
   const [activeTab, setActiveTab] = useState<SidebarTabKey>("home");
@@ -841,12 +843,11 @@ export function AppPreviewShell() {
 
             <button
               type="button"
-              onClick={() =>
-                showToast(
-                  "Авторизація власника (/login) буде підключена в T04",
-                  "info"
-                )
-              }
+              onClick={async () => {
+                await fetch("/api/auth/logout", { method: "POST" });
+                router.push("/login");
+                router.refresh();
+              }}
               className="nav-btn-idle w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
