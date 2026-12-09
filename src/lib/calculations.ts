@@ -1,4 +1,35 @@
-import type { PayoutType } from "@/types/models";
+import type { PayoutType, SalaryScheme } from "@/types/models";
+
+export interface TripSalaryCalculationInput {
+  freightAmountUah: number;
+  totalDistanceKm: number;
+  driverSalaryScheme: SalaryScheme;
+  driverSalaryRate: number;
+  /** Пріоритетна ставка для конкретного рейсу (якщо власник вказав вручну) */
+  tripSalaryRateOverride?: number | null;
+}
+
+/**
+ * Обчислює ЗП водія за рейс:
+ * якщо для рейсу вказано індивідуальну ставку, вона має пріоритет над ставкою з картки водія.
+ */
+export function calculateDriverSalaryForTrip(
+  input: TripSalaryCalculationInput
+): number {
+  const effectiveRate =
+    input.tripSalaryRateOverride !== undefined &&
+    input.tripSalaryRateOverride !== null
+      ? input.tripSalaryRateOverride
+      : input.driverSalaryRate;
+
+  if (input.driverSalaryScheme === "percent_freight") {
+    return Number(((input.freightAmountUah * effectiveRate) / 100).toFixed(2));
+  }
+  if (input.driverSalaryScheme === "per_km") {
+    return Number((input.totalDistanceKm * effectiveRate).toFixed(2));
+  }
+  return Number(effectiveRate.toFixed(2));
+}
 
 export interface DriverPayoutBalanceItem {
   payoutType: PayoutType | string;

@@ -182,6 +182,7 @@ export function AppPreviewShell() {
   const [tripKm, setTripKm] = useState("540");
   const [tripFreight, setTripFreight] = useState("48000");
   const [tripForm, setTripForm] = useState<PaymentFormCode>("F2");
+  const [tripSalaryPct, setTripSalaryPct] = useState("12");
   const [tripFormError, setTripFormError] = useState<string | null>(null);
 
   // Стан модалки додавання витрати
@@ -333,12 +334,15 @@ export function AppPreviewShell() {
   const modalPreviewCalc = useMemo(() => {
     const kmNum = Number(tripKm) || 0;
     const freightNum = Number(tripFreight) || 0;
+    const salaryPct = Math.max(0, Math.min(100, Number(tripSalaryPct) || 0));
     const rate = tripForm === "F1" ? 0.2 : tripForm === "F2" ? 0.05 : 0;
     const tax = Math.round(freightNum * rate);
-    const estExpenses = Math.round(kmNum * 18 + freightNum * 0.15 + 1000);
+    const estExpenses = Math.round(
+      kmNum * 18 + (freightNum * salaryPct) / 100 + 1000
+    );
     const net = freightNum - tax - estExpenses;
-    return { kmNum, freightNum, tax, estExpenses, net };
-  }, [tripKm, tripFreight, tripForm]);
+    return { kmNum, freightNum, salaryPct, tax, estExpenses, net };
+  }, [tripKm, tripFreight, tripForm, tripSalaryPct]);
 
   function handleSelectTab(tab: SidebarTabKey) {
     if (tab === "fleet") {
@@ -1683,6 +1687,20 @@ export function AppPreviewShell() {
             />
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <Input
+              label="Ставка ЗП водія (%)"
+              type="number"
+              step="0.5"
+              min={0}
+              max={100}
+              tabular
+              value={tripSalaryPct}
+              onChange={(e) => setTripSalaryPct(e.target.value)}
+              helperText="За замовчуванням із картки водія (12%); зміна для рейсу має пріоритет"
+            />
+          </div>
+
           {tripFormError ? (
             <p
               role="alert"
@@ -1700,7 +1718,10 @@ export function AppPreviewShell() {
               </span>
             </div>
             <div className="flex justify-between text-[#5C5850]">
-              <span>Орієнтовні витрати (ПММ + ЗП 15% + добові):</span>
+              <span>
+                Орієнтовні витрати (ПММ + ЗП {modalPreviewCalc.salaryPct}% +
+                добові):
+              </span>
               <span className="font-medium text-[#262522]">
                 −{formatPlainUah(modalPreviewCalc.estExpenses)}
               </span>

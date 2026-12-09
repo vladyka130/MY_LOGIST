@@ -107,7 +107,7 @@ export const salarySchemeSchema = z.enum([
 
 export const driverStatusSchema = z.enum(["available", "in_trip", "vacation"]);
 
-export const driverCreateSchema = z.object({
+const driverBaseSchema = z.object({
   fullName: z
     .string()
     .trim()
@@ -148,7 +148,31 @@ export const driverCreateSchema = z.object({
     .transform((v) => (v && v.length > 0 ? v : null)),
 });
 
-export const driverUpdateSchema = driverCreateSchema.partial();
+export const driverCreateSchema = driverBaseSchema.superRefine((data, ctx) => {
+  if (data.salaryScheme === "percent_freight" && data.salaryRate > 100) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["salaryRate"],
+      message: "Відсоткова ставка ЗП не може перевищувати 100%",
+    });
+  }
+});
+
+export const driverUpdateSchema = driverBaseSchema
+  .partial()
+  .superRefine((data, ctx) => {
+    if (
+      data.salaryScheme === "percent_freight" &&
+      data.salaryRate !== undefined &&
+      data.salaryRate > 100
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["salaryRate"],
+        message: "Відсоткова ставка ЗП не може перевищувати 100%",
+      });
+    }
+  });
 
 export const payoutTypeSchema = z.enum([
   "salary",

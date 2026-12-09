@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateDriverBalance } from "@/lib/calculations";
+import {
+  calculateDriverBalance,
+  calculateDriverSalaryForTrip,
+} from "@/lib/calculations";
 import {
   driverCreateSchema,
   driverPayoutCreateSchema,
@@ -49,5 +52,34 @@ describe("T06: Розрахунок балансу водія (AC04) та вал
         paymentForm: "F3",
       }).success
     ).toBe(false);
+
+    expect(
+      driverCreateSchema.safeParse({
+        fullName: "Сидоренко Іван",
+        phone: "+380671112233",
+        salaryScheme: "percent_freight",
+        salaryRate: 120,
+        perDiemRateUah: 500,
+      }).success
+    ).toBe(false);
+  });
+
+  it("використовує відсоткову ставку з картки водія та пріоритет індивідуальної ставки рейсу", () => {
+    const defaultSalary = calculateDriverSalaryForTrip({
+      freightAmountUah: 40000,
+      totalDistanceKm: 500,
+      driverSalaryScheme: "percent_freight",
+      driverSalaryRate: 12,
+    });
+    expect(defaultSalary).toBe(4800);
+
+    const overrideSalary = calculateDriverSalaryForTrip({
+      freightAmountUah: 40000,
+      totalDistanceKm: 500,
+      driverSalaryScheme: "percent_freight",
+      driverSalaryRate: 12,
+      tripSalaryRateOverride: 15,
+    });
+    expect(overrideSalary).toBe(6000);
   });
 });

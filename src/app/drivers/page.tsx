@@ -550,14 +550,29 @@ export default function DriversPage() {
               ]}
             />
             <Input
-              label="Ставка ЗП"
+              label={
+                form.salaryScheme === "percent_freight"
+                  ? "Ставка ЗП (% від фрахту)"
+                  : form.salaryScheme === "per_km"
+                    ? "Ставка ЗП (₴ / км)"
+                    : "Фіксована ставка (₴ / рейс)"
+              }
               type="number"
-              step="0.5"
+              step={form.salaryScheme === "fixed_trip" ? "50" : "0.5"}
+              min={0}
+              max={form.salaryScheme === "percent_freight" ? 100 : undefined}
               required
               tabular
               value={form.salaryRate}
               onChange={(e) =>
                 setForm((p) => ({ ...p, salaryRate: e.target.value }))
+              }
+              helperText={
+                form.salaryScheme === "percent_freight"
+                  ? "За замовчуванням підставляється у нові рейси"
+                  : form.salaryScheme === "per_km"
+                    ? "Нарахування за кілометр пробігу"
+                    : "Фіксована сума у гривнях за рейс"
               }
               error={fieldErrors.salaryRate}
             />

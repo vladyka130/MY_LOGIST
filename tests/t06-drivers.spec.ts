@@ -195,4 +195,28 @@ test.describe("T06: Модуль «Водії» (/drivers), баланс ЗП т
       await prisma.driver.deleteMany({ where: { id: tempDriverId } });
     }
   });
+
+  test("T06: Зміна схеми ЗП у формі водія динамічно змінює тип поля ставки (% / фіксована / за км)", async ({
+    page,
+  }) => {
+    await loginAsOwner(page);
+    await page.goto("/drivers");
+
+    await page.getByRole("button", { name: "Додати водія" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+
+    await expect(dialog.getByLabel(/Ставка ЗП \(% від фрахту\)/)).toBeVisible();
+
+    await dialog.getByLabel(/Схема ЗП/).selectOption("fixed_trip");
+    await expect(
+      dialog.getByLabel(/Фіксована ставка \(₴ \/ рейс\)/)
+    ).toBeVisible();
+
+    await dialog.getByLabel(/Схема ЗП/).selectOption("per_km");
+    await expect(dialog.getByLabel(/Ставка ЗП \(₴ \/ км\)/)).toBeVisible();
+
+    await dialog.getByLabel(/Схема ЗП/).selectOption("percent_freight");
+    await expect(dialog.getByLabel(/Ставка ЗП \(% від фрахту\)/)).toBeVisible();
+  });
 });
