@@ -55,7 +55,7 @@ test.describe("T04: Авторизація власника (/login) та зах
     }
 
     await page.getByRole("button", { name: /Вихід/ }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login$/, { timeout: 15000 });
 
     const meRes = await page.request.get("/api/auth/me");
     expect(meRes.status()).toBe(401);

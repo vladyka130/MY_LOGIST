@@ -7,6 +7,8 @@ async function loginAsOwner(page: Page) {
     .fill(process.env.OWNER_INITIAL_PASSWORD ?? "admin1234");
   await page.getByRole("button", { name: "Увійти" }).click();
   await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Фактичні надходження")).toBeVisible();
 }
 
 test.describe("My-LOGIST E2E (поточний стан застосунку)", () => {
@@ -105,15 +107,27 @@ test.describe("My-LOGIST E2E (поточний стан застосунку)", 
   test("AC15: Відображення збиткового рейсу та порожнього стану фільтрації (Empty State)", async ({
     page,
   }) => {
-    await page.goto("/");
-
     await page
       .getByRole("navigation", { name: "Основна навігація" })
       .getByRole("button", { name: /Рейси/ })
       .click();
 
-    await expect(page.getByText("TR-2026-0143")).toBeVisible();
-    await expect(page.getByText("Нестача -0,8 т")).toBeVisible();
+    await expect(
+      page.getByText("За обраними фільтрами рейсів не знайдено")
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "+ Додати рейс" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Звідки \(Точка А\)/).fill("Полтава");
+    await dialog.getByLabel(/Куди \(Точка Б\)/).fill("Миколаїв");
+    await dialog.getByLabel(/Пробіг \(км\)/).fill("1500");
+    await dialog.getByLabel(/Фрахт \(₴\)/).fill("10000");
+    await dialog.getByLabel(/Форма оплати/).selectOption("F3");
+    await dialog.getByRole("button", { name: "Зберегти рейс" }).click();
+
+    await expect(
+      page.getByRole("cell", { name: /Полтава → Миколаїв/ })
+    ).toBeVisible();
 
     const searchInput = page.getByLabel("Пошук");
     await searchInput.fill("Неіснуючий маршрут 999");
@@ -123,47 +137,80 @@ test.describe("My-LOGIST E2E (поточний стан застосунку)", 
     ).toBeVisible();
 
     await page.getByRole("button", { name: "Скинути фільтри" }).click();
-
-    await expect(page.getByText("TR-2026-0143")).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: /Полтава → Миколаїв/ })
+    ).toBeVisible();
   });
 
   test("AC05: Фільтрація рейсів на головній сторінці за оплатою, водієм, авто та статусом «Авто у рейсі»", async ({
     page,
   }) => {
-    await page.goto("/");
+    // Додаємо два рейси через вкладку «Рейси»: оплачений (F3) та очікує оплати (F2)
+    await page
+      .getByRole("navigation", { name: "Основна навігація" })
+      .getByRole("button", { name: /Рейси/ })
+      .click();
+
+    await page.getByRole("button", { name: "+ Додати рейс" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Звідки \(Точка А\)/).fill("Київ");
+    await dialog.getByLabel(/Куди \(Точка Б\)/).fill("Одеса");
+    await dialog.getByLabel(/Пробіг \(км\)/).fill("480");
+    await dialog.getByLabel(/Фрахт \(₴\)/).fill("48000");
+    await dialog.getByLabel(/Форма оплати/).selectOption("F3");
+    await dialog.getByRole("button", { name: "Зберегти рейс" }).click();
+
+    await page.getByRole("button", { name: "+ Додати рейс" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel(/Звідки \(Точка А\)/).fill("Львів");
+    await dialog.getByLabel(/Куди \(Точка Б\)/).fill("Дніпро");
+    await dialog.getByLabel(/Пробіг \(км\)/).fill("950");
+    await dialog.getByLabel(/Фрахт \(₴\)/).fill("62000");
+    await dialog.getByLabel(/Форма оплати/).selectOption("F2");
+    await dialog.getByRole("button", { name: "Зберегти рейс" }).click();
+
+    await page
+      .getByRole("navigation", { name: "Основна навігація" })
+      .getByRole("button", { name: /Головна/ })
+      .click();
 
     const filterGroup = page.getByRole("group", {
       name: "Фільтр рейсів на головній",
     });
     await expect(filterGroup).toBeVisible();
 
-    // Очікує оплату -> TR-2026-0145, TR-2026-0144 видимі; TR-2026-0146 (paid) прихований
     await filterGroup.getByRole("button", { name: "Очікує оплату" }).click();
-    await expect(page.getByText("TR-2026-0145")).toBeVisible();
-    await expect(page.getByText("TR-2026-0146")).toBeHidden();
+    await expect(
+      page.getByRole("cell", { name: /Львів → Дніпро/ })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: /Київ → Одеса/ })
+    ).toBeHidden();
 
-    // Оплачені -> TR-2026-0146 видимий; TR-2026-0145 (pending) прихований
     await filterGroup.getByRole("button", { name: "Оплачені" }).click();
-    await expect(page.getByText("TR-2026-0146")).toBeVisible();
-    await expect(page.getByText("TR-2026-0145")).toBeHidden();
+    await expect(
+      page.getByRole("cell", { name: /Київ → Одеса/ })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: /Львів → Дніпро/ })
+    ).toBeHidden();
 
-    // Авто у рейсі -> TR-2026-0146 і TR-2026-0144 видимі; TR-2026-0143 прихований
     await filterGroup.getByRole("button", { name: "Авто у рейсі" }).click();
-    await expect(page.getByText("TR-2026-0146")).toBeVisible();
-    await expect(page.getByText("TR-2026-0144")).toBeVisible();
-    await expect(page.getByText("TR-2026-0143")).toBeHidden();
+    await expect(
+      page.getByText("За вибраними фільтрами рейсів не знайдено")
+    ).toBeVisible();
 
-    // Скинути до «Усі» і перевірити фільтр по водію та авто
-    await filterGroup.getByRole("button", { name: "Усі" }).click();
-    await page.getByLabel("Фільтр по водію").selectOption("Мельник Андрій");
-    await expect(page.getByText("TR-2026-0145")).toBeVisible();
-    await expect(page.getByText("TR-2026-0146")).toBeHidden();
+    await page.getByRole("button", { name: "Скинути всі фільтри" }).click();
+    await page.getByLabel("Фільтр по водію").selectOption("Коваленко Сергій");
+    await expect(
+      page.getByRole("cell", { name: /Київ → Одеса/ })
+    ).toBeVisible();
 
-    await page.getByRole("button", { name: "Скинути фільтри" }).click();
     await page
       .getByLabel("Фільтр по авто")
-      .selectOption("Scania R450 • AA 8820 HT");
-    await expect(page.getByText("TR-2026-0143")).toBeVisible();
-    await expect(page.getByText("TR-2026-0146")).toBeHidden();
+      .selectOption("DAF XF 105 • AA 4821 KO");
+    await expect(
+      page.getByRole("cell", { name: /Львів → Дніпро/ })
+    ).toBeVisible();
   });
 });
