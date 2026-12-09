@@ -35,6 +35,7 @@ test.describe("T04: Авторизація власника (/login) та зах
     await page.getByRole("button", { name: "Увійти" }).click();
 
     await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
+    await page.waitForLoadState("networkidle");
     await expect(page.getByText("Фактичні надходження")).toBeVisible();
 
     const sidebar = page.getByRole("navigation", {

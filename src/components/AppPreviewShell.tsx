@@ -341,6 +341,10 @@ export function AppPreviewShell() {
   }, [tripKm, tripFreight, tripForm]);
 
   function handleSelectTab(tab: SidebarTabKey) {
+    if (tab === "fleet") {
+      router.push("/fleet");
+      return;
+    }
     setActiveTab(tab);
     setPreviewMode("app");
     setMobileMenuOpen(false);
@@ -716,8 +720,7 @@ export function AppPreviewShell() {
               type="button"
               onClick={async () => {
                 await fetch("/api/auth/logout", { method: "POST" });
-                router.push("/login");
-                router.refresh();
+                window.location.assign("/login");
               }}
               className="nav-btn-idle w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-sm cursor-pointer"
             >
