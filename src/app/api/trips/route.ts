@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { createTrip, listTrips, TripDomainError } from "@/lib/trips-service";
+import {
+  collectZodFieldErrors,
+  tripInputSchema,
+  tripListQuerySchema,
+} from "@/lib/validators";
+
+export async function GET(request: Request) {
+  try {
+    const params = new URL(request.url).searchParams;
+    const query: Record<string, string> = {};
+    for (const [key, value] of params.entries()) {
+      if (value.trim().length > 0) {
+        query[key] = value;
+      }
+    }
+
+    const parsed = tripListQuerySchema.safeParse(query);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Некоректні параметри фільтрів рейсів" },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json(await listTrips(prisma, parsed.data));
+  } catch {
+    return NextResponse.json(
+      { error: "Не вдалося завантажити реєстр рейсів" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as unknown;
+    const parsed = tripInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error: "Перевірте коректність заповнення рейсу",
+          fieldErrors: collectZodFieldErrors(parsed.error.issues),
+        },
+        { status: 400 }
+      );
+    }
+
+    const trip = await prisma.$transaction((tx) => createTrip(tx, parsed.data));
+    return NextResponse.json({ trip }, { status: 201 });
+  } catch (error) {
+    if (error instanceof TripDomainError) {
+      return NextResponse.json(
+        { error: error.message, fieldErrors: error.fieldErrors },
+        { status: error.status }
+      );
+    }
+    return NextResponse.json(
+      { error: "Не вдалося зберегти рейс. Спробуйте ще раз." },
+      { status: 500 }
+    );
+  }
+}
