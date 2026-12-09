@@ -345,6 +345,10 @@ export function AppPreviewShell() {
   }, [tripKm, tripFreight, tripForm, tripSalaryPct]);
 
   function handleSelectTab(tab: SidebarTabKey) {
+    if (tab === "trips") {
+      router.push("/trips");
+      return;
+    }
     if (tab === "fleet") {
       router.push("/fleet");
       return;
