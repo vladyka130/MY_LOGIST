@@ -207,3 +207,83 @@ export const driverPayoutSettleSchema = z.object({
   payoutId: z.string().optional(),
   paymentForm: paymentFormSchema.default("F3"),
 });
+
+export const orderSourceSchema = z.enum([
+  "direct",
+  "lardi",
+  "della",
+  "forwarder",
+  "other",
+]);
+
+export const counterpartyCreateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Вкажіть назву фірми-замовника")
+    .max(150, "Назва занадто довга"),
+  edrpou: z
+    .string()
+    .trim()
+    .max(20, "Код ЄДРПОУ / ІПН занадто довгий")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  contactPerson: z
+    .string()
+    .trim()
+    .max(100, "Ім’я контакту занадто довге")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  phone: z
+    .string()
+    .trim()
+    .max(30, "Телефон занадто довгий")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  sourceChannel: orderSourceSchema.default("direct"),
+  defaultPaymentForm: paymentFormSchema.default("F2"),
+  paymentTermsDays: z.coerce
+    .number({ invalid_type_error: "Відстрочка має бути числом" })
+    .int("Кількість днів має бути цілим числом")
+    .min(0, "Відстрочка не може бути від’ємною")
+    .max(365, "Відстрочка занадто велика")
+    .default(0),
+});
+
+export const counterpartyUpdateSchema = counterpartyCreateSchema.partial();
+
+export const appSettingsUpdateSchema = z.object({
+  companyName: z
+    .string()
+    .trim()
+    .min(2, "Вкажіть назву автопарку / ФОП")
+    .max(150, "Назва занадто довга")
+    .optional(),
+  taxRateF1Percent: z.coerce
+    .number()
+    .min(0, "Ставка Ф1 не може бути від’ємною")
+    .max(100, "Ставка Ф1 не може перевищувати 100%")
+    .optional(),
+  taxRateF2Percent: z.coerce
+    .number()
+    .min(0, "Ставка Ф2 не може бути від’ємною")
+    .max(100, "Ставка Ф2 не може перевищувати 100%")
+    .optional(),
+  taxRateF3Percent: z.coerce
+    .number()
+    .min(0, "Ставка Ф3 не може бути від’ємною")
+    .max(100, "Ставка Ф3 не може перевищувати 100%")
+    .optional(),
+  defaultPerDiemUah: z.coerce
+    .number()
+    .min(0, "Ставка добових не може бути від’ємною")
+    .optional(),
+  currentPassword: z.string().optional(),
+  newPassword: z
+    .string()
+    .min(6, "Новий пароль має містити щонайменше 6 символів")
+    .optional(),
+});

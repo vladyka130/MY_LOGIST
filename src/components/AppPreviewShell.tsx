@@ -353,6 +353,10 @@ export function AppPreviewShell() {
       router.push("/drivers");
       return;
     }
+    if (tab === "settings") {
+      router.push("/settings");
+      return;
+    }
     setActiveTab(tab);
     setPreviewMode("app");
     setMobileMenuOpen(false);

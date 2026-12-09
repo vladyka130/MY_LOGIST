@@ -45,7 +45,7 @@ const NAV_LINKS = [
     activePrefix: "/drivers",
   },
   {
-    href: "/?tab=settings",
+    href: "/settings",
     label: "Налаштування",
     Icon: Settings,
     activePrefix: "/settings",
