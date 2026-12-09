@@ -16,3 +16,7 @@
 UI-компоненти коректно типізовані. tsc --noEmit проходить; any, @ts-ignore, eslint-disable не знайдено.
 8 базових примітивів -  Button, Input, Select, Modal, Badge, Toast, Skeleton, EmptyState
 
+## Задача №2:
+У Antigravity налаштування MCP (~/.gemini/config/mcp_config.json) зберігаються глобально на комп’ютері, а не всередині проєкту.  У корінь проєкту  додано  стандартний .mcp.json (без жодних ключів і паролів — там лише url із project_ref).
+
+Підключення до Supabase MCP працює коректно (проєкт wsmwhvhcidbcjjexrewi із .mcp.json), SQL-міграцію за DATA_MODEL.md успішно застосовано. Застосовано міграцію init_my_logist_schema.Налаштовано зовнішні ключі. Увімкнено Row-Level Security. list_tables: усі 8 таблиць присутні в public, містять очікувані колонки, PK, FK та rls_enabled: true. 
