@@ -634,7 +634,7 @@ export function AppPreviewShell() {
       </div>
 
       {/* Основний App Shell: Sidebar розтягується до самого низу сторінки */}
-      <div className="w-full flex-1 p-3.5 sm:p-6 flex flex-col lg:flex-row gap-5 sm:gap-6 lg:items-stretch">
+      <div className="w-full max-w-[1440px] mx-auto flex-1 p-3.5 sm:p-6 flex flex-col lg:flex-row gap-5 sm:gap-6 lg:items-stretch">
         {/* Мобільна шапка */}
         <div className="w-full flex lg:hidden items-center justify-between elev-sidebar text-[#F5F0E6] rounded-2xl px-4 py-3">
           <div className="flex items-center gap-2.5">
