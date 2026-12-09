@@ -27,10 +27,9 @@ async function main() {
     },
   });
 
-  await prisma.vehicle.upsert({
-    where: { id: "veh-001" },
-    update: {},
-    create: {
+  // 1. Транспортні засоби (4 тягачі)
+  const vehicles = [
+    {
       id: "veh-001",
       plateNumber: "AA 4821 KO",
       trailerPlateNumber: "AA 9104 XT",
@@ -40,16 +39,11 @@ async function main() {
       vin: "XLRTE47MS0E948215",
       currentOdometerKm: 684520,
       fuelNormPer100Km: 33.5,
-      status: "active",
+      status: "in_trip",
       notes: "Планове ТО на 690 000 км, страховка дійсна до 15.05.2027",
       isArchived: false,
     },
-  });
-
-  await prisma.vehicle.upsert({
-    where: { id: "veh-002" },
-    update: {},
-    create: {
+    {
       id: "veh-002",
       plateNumber: "AA 7710 KM",
       trailerPlateNumber: "AA 4420 XP",
@@ -63,12 +57,47 @@ async function main() {
       notes: "Основний тягач на західний напрямок",
       isArchived: false,
     },
-  });
+    {
+      id: "veh-003",
+      plateNumber: "AA 3309 CB",
+      trailerPlateNumber: "AA 5512 XT",
+      brand: "Volvo",
+      model: "FH 13.460",
+      year: 2019,
+      vin: "YV2RT40A3KA839201",
+      currentOdometerKm: 438900,
+      fuelNormPer100Km: 31.0,
+      status: "in_trip",
+      notes: "Рефрижераторний напрямок",
+      isArchived: false,
+    },
+    {
+      id: "veh-004",
+      plateNumber: "AA 8820 HT",
+      trailerPlateNumber: "AA 7102 XP",
+      brand: "Scania",
+      model: "R450",
+      year: 2017,
+      vin: "YS2R4X20005471829",
+      currentOdometerKm: 615400,
+      fuelNormPer100Km: 32.4,
+      status: "maintenance",
+      notes: "Заміна гальмівних колодок на СТО",
+      isArchived: false,
+    },
+  ];
 
-  await prisma.driver.upsert({
-    where: { id: "drv-001" },
-    update: {},
-    create: {
+  for (const v of vehicles) {
+    await prisma.vehicle.upsert({
+      where: { id: v.id },
+      update: {},
+      create: v,
+    });
+  }
+
+  // 2. Водії (4 водії, кожен закріплений за тягачем)
+  const drivers = [
+    {
       id: "drv-001",
       fullName: "Коваленко Сергій Петрович",
       phone: "+380674512289",
@@ -77,16 +106,11 @@ async function main() {
       salaryScheme: "percent_freight",
       salaryRate: 12,
       perDiemRateUah: 500,
-      status: "available",
+      status: "in_trip",
       notes: "Категорії C, CE, ADR",
       isArchived: false,
     },
-  });
-
-  await prisma.driver.upsert({
-    where: { id: "drv-002" },
-    update: {},
-    create: {
+    {
       id: "drv-002",
       fullName: "Мельник Андрій Васильович",
       phone: "+380679823310",
@@ -99,12 +123,45 @@ async function main() {
       notes: "Категорії C, CE",
       isArchived: false,
     },
-  });
+    {
+      id: "drv-003",
+      fullName: "Бондаренко Ігор Миколайович",
+      phone: "+380507341922",
+      address: "м. Дніпро, просп. Слобожанський, 92",
+      defaultVehicleId: "veh-003",
+      salaryScheme: "percent_freight",
+      salaryRate: 13,
+      perDiemRateUah: 550,
+      status: "in_trip",
+      notes: "Досвід 9 років, міжнародні перевезення",
+      isArchived: false,
+    },
+    {
+      id: "drv-004",
+      fullName: "Ткаченко Олег Вікторович",
+      phone: "+380976128840",
+      address: "м. Полтава, вул. Соборності, 64",
+      defaultVehicleId: "veh-004",
+      salaryScheme: "fixed_trip",
+      salaryRate: 4500,
+      perDiemRateUah: 500,
+      status: "available",
+      notes: "Зерновози та тенти",
+      isArchived: false,
+    },
+  ];
 
-  await prisma.counterparty.upsert({
-    where: { id: "cnt-001" },
-    update: {},
-    create: {
+  for (const d of drivers) {
+    await prisma.driver.upsert({
+      where: { id: d.id },
+      update: {},
+      create: d,
+    });
+  }
+
+  // 3. Замовники / контрагенти (4 компанії)
+  const counterparties = [
+    {
       id: "cnt-001",
       name: "ТОВ «АгроЛогістик-Південь»",
       edrpou: "41289451",
@@ -115,12 +172,7 @@ async function main() {
       paymentTermsDays: 10,
       isArchived: false,
     },
-  });
-
-  await prisma.counterparty.upsert({
-    where: { id: "cnt-002" },
-    update: {},
-    create: {
+    {
       id: "cnt-002",
       name: "ПП «ЗахідТранс»",
       edrpou: "39812044",
@@ -131,12 +183,41 @@ async function main() {
       paymentTermsDays: 14,
       isArchived: false,
     },
-  });
+    {
+      id: "cnt-003",
+      name: "ТОВ «Дніпро-Агро»",
+      edrpou: "40519382",
+      contactPerson: "Марина Лисенко",
+      phone: "+380664018873",
+      sourceChannel: "della",
+      defaultPaymentForm: "F1",
+      paymentTermsDays: 7,
+      isArchived: false,
+    },
+    {
+      id: "cnt-004",
+      name: "ФОП Савченко",
+      edrpou: "3129485710",
+      contactPerson: "Віталій Савченко",
+      phone: "+380985531204",
+      sourceChannel: "forwarder",
+      defaultPaymentForm: "F3",
+      paymentTermsDays: 0,
+      isArchived: false,
+    },
+  ];
 
-  await prisma.trip.upsert({
-    where: { id: "trp-1042" },
-    update: {},
-    create: {
+  for (const c of counterparties) {
+    await prisma.counterparty.upsert({
+      where: { id: c.id },
+      update: {},
+      create: c,
+    });
+  }
+
+  // 4. Рейси (5 пов’язаних рейсів із різними статусами, формами оплати та ТЗ/водіями)
+  const trips = [
+    {
       id: "trp-1042",
       tripNumber: "TR-2026-0142",
       vehicleId: "veh-001",
@@ -170,18 +251,162 @@ async function main() {
       totalExpensesUah: 19660,
       netProfitUah: 20240,
     },
-  });
+    {
+      id: "trp-1043",
+      tripNumber: "TR-2026-0143",
+      vehicleId: "veh-004",
+      driverId: "drv-004",
+      counterpartyId: "cnt-004",
+      origin: "м. Полтава",
+      destination: "м. Миколаїв",
+      startDate: "2026-12-02",
+      endDate: "2026-12-03",
+      tripDays: 2,
+      distanceLoadedKm: 510,
+      distanceEmptyKm: 45,
+      odometerStartKm: 614845,
+      odometerEndKm: 615400,
+      cargoDescription: "Металопрокат",
+      cargoType: "standard",
+      cargoQuantity: "18 зв’язок",
+      weightLoadedTons: 23.0,
+      weightUnloadedTons: 23.0,
+      weightDiffTons: 0,
+      shortageNote: null,
+      freightAmount: 36000,
+      currency: "UAH",
+      exchangeRate: 1,
+      paymentForm: "F3",
+      taxRatePercent: 0,
+      status: "completed",
+      paymentStatus: "paid",
+      paymentDueDate: "2026-12-03",
+      paidAt: "2026-12-03",
+      totalExpensesUah: 43500,
+      netProfitUah: -7500,
+    },
+    {
+      id: "trp-1044",
+      tripNumber: "TR-2026-0144",
+      vehicleId: "veh-003",
+      driverId: "drv-003",
+      counterpartyId: "cnt-003",
+      origin: "м. Дніпро",
+      destination: "м. Львів",
+      startDate: "2026-12-04",
+      endDate: null,
+      tripDays: 3,
+      distanceLoadedKm: 930,
+      distanceEmptyKm: 80,
+      odometerStartKm: 437890,
+      odometerEndKm: 438900,
+      cargoDescription: "Охолоджена продукція",
+      cargoType: "refrigerated",
+      cargoQuantity: "33 палети",
+      weightLoadedTons: 21.4,
+      weightUnloadedTons: 21.4,
+      weightDiffTons: 0,
+      shortageNote: null,
+      freightAmount: 74500,
+      currency: "UAH",
+      exchangeRate: 1,
+      paymentForm: "F1",
+      taxRatePercent: 20,
+      status: "in_progress",
+      paymentStatus: "pending",
+      paymentDueDate: "2026-12-14",
+      paidAt: null,
+      totalExpensesUah: 37510,
+      netProfitUah: 22090,
+    },
+    {
+      id: "trp-1045",
+      tripNumber: "TR-2026-0145",
+      vehicleId: "veh-002",
+      driverId: "drv-002",
+      counterpartyId: "cnt-002",
+      origin: "м. Вінниця",
+      destination: "м. Чорноморськ",
+      startDate: "2026-12-05",
+      endDate: "2026-12-06",
+      tripDays: 2,
+      distanceLoadedKm: 440,
+      distanceEmptyKm: 60,
+      odometerStartKm: 511800,
+      odometerEndKm: 512300,
+      cargoDescription: "Кукурудза (насипом)",
+      cargoType: "bulk",
+      cargoQuantity: "насипом",
+      weightLoadedTons: 22.5,
+      weightUnloadedTons: 21.7,
+      weightDiffTons: -0.8,
+      shortageNote: "Нестача на вагах терміналу",
+      freightAmount: 52000,
+      currency: "UAH",
+      exchangeRate: 1,
+      paymentForm: "F2",
+      taxRatePercent: 5,
+      status: "completed",
+      paymentStatus: "pending",
+      paymentDueDate: "2026-12-15",
+      paidAt: null,
+      totalExpensesUah: 30060,
+      netProfitUah: 19340,
+    },
+    {
+      id: "trp-1046",
+      tripNumber: "TR-2026-0146",
+      vehicleId: "veh-001",
+      driverId: "drv-001",
+      counterpartyId: "cnt-001",
+      origin: "м. Київ",
+      destination: "м. Одеса",
+      startDate: "2026-12-07",
+      endDate: null,
+      tripDays: 2,
+      distanceLoadedKm: 485,
+      distanceEmptyKm: 35,
+      odometerStartKm: 684520,
+      odometerEndKm: null,
+      cargoDescription: "Будівельні матеріали (палети)",
+      cargoType: "palletized",
+      cargoQuantity: "28 палет",
+      weightLoadedTons: 22.0,
+      weightUnloadedTons: 22.0,
+      weightDiffTons: 0,
+      shortageNote: null,
+      freightAmount: 48000,
+      currency: "UAH",
+      exchangeRate: 1,
+      paymentForm: "F1",
+      taxRatePercent: 20,
+      status: "in_progress",
+      paymentStatus: "paid",
+      paymentDueDate: "2026-12-07",
+      paidAt: "2026-12-07",
+      totalExpensesUah: 23780,
+      netProfitUah: 14620,
+    },
+  ];
 
-  await prisma.maintenanceRecord.upsert({
-    where: { id: "mnt-088" },
-    update: {},
-    create: {
+  for (const t of trips) {
+    await prisma.trip.upsert({
+      where: { id: t.id },
+      update: {},
+      create: t,
+    });
+  }
+
+  // 5. Записи ремонтів і ТО
+  const maintenanceRecords = [
+    {
       id: "mnt-088",
       vehicleId: "veh-001",
       tripId: "trp-1042",
       date: "2026-11-27",
       serviceType: "tires",
-      description: "Ремонт бічного проколу правого колеса причепа на трасі М-05",
+      description:
+        "Ремонт бічного проколу правого колеса причепа на трасі М-05",
       serviceStationName: "Шиномонтаж «Траса 24/7» (Умань)",
       odometerKm: 684260,
       partsCostUah: 650,
@@ -189,12 +414,33 @@ async function main() {
       totalCostUah: 1850,
       paymentForm: "F3",
     },
-  });
+    {
+      id: "mnt-089",
+      vehicleId: "veh-004",
+      tripId: "trp-1043",
+      date: "2026-12-03",
+      serviceType: "repair",
+      description: "Заміна гальмівних колодок і пневмокрана на трасі",
+      serviceStationName: "СТО «Південь-Трак»",
+      odometerKm: 615380,
+      partsCostUah: 9200,
+      laborCostUah: 3800,
+      totalCostUah: 13000,
+      paymentForm: "F3",
+    },
+  ];
 
-  await prisma.driverPayout.upsert({
-    where: { id: "pay-301" },
-    update: {},
-    create: {
+  for (const m of maintenanceRecords) {
+    await prisma.maintenanceRecord.upsert({
+      where: { id: m.id },
+      update: {},
+      create: m,
+    });
+  }
+
+  // 6. Нарахування водіям
+  const payouts = [
+    {
       id: "pay-301",
       driverId: "drv-001",
       tripId: "trp-1042",
@@ -205,12 +451,7 @@ async function main() {
       isPaid: false,
       comment: "12% від фрахту 42 000 грн",
     },
-  });
-
-  await prisma.driverPayout.upsert({
-    where: { id: "pay-302" },
-    update: {},
-    create: {
+    {
       id: "pay-302",
       driverId: "drv-001",
       tripId: "trp-1042",
@@ -221,12 +462,41 @@ async function main() {
       isPaid: true,
       comment: "Відрядні: 3 дні x 500 грн",
     },
-  });
+    {
+      id: "pay-303",
+      driverId: "drv-002",
+      tripId: "trp-1045",
+      date: "2026-12-06",
+      payoutType: "salary",
+      amountUah: 4000,
+      paymentForm: "F3",
+      isPaid: false,
+      comment: "500 км x 8 грн/км",
+    },
+    {
+      id: "pay-304",
+      driverId: "drv-004",
+      tripId: "trp-1043",
+      date: "2026-12-03",
+      payoutType: "salary",
+      amountUah: 4500,
+      paymentForm: "F3",
+      isPaid: true,
+      comment: "Фіксована ставка за рейс",
+    },
+  ];
 
-  await prisma.financialTransaction.upsert({
-    where: { id: "fin-901" },
-    update: {},
-    create: {
+  for (const p of payouts) {
+    await prisma.driverPayout.upsert({
+      where: { id: p.id },
+      update: {},
+      create: p,
+    });
+  }
+
+  // 7. Фінансові транзакції (єдине джерело правди для «Фінансів»)
+  const transactions = [
+    {
       id: "fin-901",
       date: "2026-11-28",
       type: "income",
@@ -240,12 +510,7 @@ async function main() {
       driverId: "drv-001",
       counterpartyId: "cnt-001",
     },
-  });
-
-  await prisma.financialTransaction.upsert({
-    where: { id: "fin-902" },
-    update: {},
-    create: {
+    {
       id: "fin-902",
       date: "2026-11-26",
       type: "expense",
@@ -261,12 +526,7 @@ async function main() {
       fuelPricePerLiter: 56.35,
       fuelStationName: "WOG",
     },
-  });
-
-  await prisma.financialTransaction.upsert({
-    where: { id: "fin-903" },
-    update: {},
-    create: {
+    {
       id: "fin-903",
       date: "2026-11-27",
       type: "expense",
@@ -280,12 +540,7 @@ async function main() {
       driverId: "drv-001",
       maintenanceRecordId: "mnt-088",
     },
-  });
-
-  await prisma.financialTransaction.upsert({
-    where: { id: "fin-904" },
-    update: {},
-    create: {
+    {
       id: "fin-904",
       date: "2026-11-26",
       type: "expense",
@@ -299,9 +554,91 @@ async function main() {
       driverId: "drv-001",
       driverPayoutId: "pay-302",
     },
-  });
+    {
+      id: "fin-905",
+      date: "2026-12-03",
+      type: "income",
+      category: "freight",
+      amountUah: 36000,
+      paymentForm: "F3",
+      status: "completed",
+      description: "Оплата фрахту по рейсу TR-2026-0143",
+      tripId: "trp-1043",
+      vehicleId: "veh-004",
+      driverId: "drv-004",
+      counterpartyId: "cnt-004",
+    },
+    {
+      id: "fin-906",
+      date: "2026-12-03",
+      type: "expense",
+      category: "repair",
+      amountUah: 13000,
+      paymentForm: "F3",
+      status: "completed",
+      description: "Заміна гальмівних колодок і пневмокрана (TR-2026-0143)",
+      tripId: "trp-1043",
+      vehicleId: "veh-004",
+      driverId: "drv-004",
+      maintenanceRecordId: "mnt-089",
+    },
+    {
+      id: "fin-907",
+      date: "2026-12-03",
+      type: "expense",
+      category: "salary",
+      amountUah: 4500,
+      paymentForm: "F3",
+      status: "completed",
+      description: "Виплата ЗП Ткаченко О.В. по рейсу TR-2026-0143",
+      tripId: "trp-1043",
+      vehicleId: "veh-004",
+      driverId: "drv-004",
+      driverPayoutId: "pay-304",
+    },
+    {
+      id: "fin-908",
+      date: "2026-12-07",
+      type: "income",
+      category: "freight",
+      amountUah: 48000,
+      paymentForm: "F1",
+      status: "completed",
+      description: "Оплата фрахту по рейсу TR-2026-0146",
+      tripId: "trp-1046",
+      vehicleId: "veh-001",
+      driverId: "drv-001",
+      counterpartyId: "cnt-001",
+    },
+    {
+      id: "fin-909",
+      date: "2026-12-07",
+      type: "expense",
+      category: "fuel",
+      amountUah: 23780,
+      paymentForm: "F1",
+      status: "completed",
+      description: "Дизель WOG 420 л (TR-2026-0146)",
+      tripId: "trp-1046",
+      vehicleId: "veh-001",
+      driverId: "drv-001",
+      fuelLiters: 420,
+      fuelPricePerLiter: 56.62,
+      fuelStationName: "WOG",
+    },
+  ];
 
-  console.log("Seed completed: all 8 My-LOGIST tables populated idempotently.");
+  for (const tx of transactions) {
+    await prisma.financialTransaction.upsert({
+      where: { id: tx.id },
+      update: {},
+      create: tx,
+    });
+  }
+
+  console.log(
+    "Seed completed: 4 vehicles, 4 drivers, 4 counterparties, 5 trips, 2 maintenance, 4 payouts, 9 transactions."
+  );
 }
 
 main()

@@ -32,13 +32,13 @@ test.describe("T02: Перевірка схеми БД, унікальності
     expect(settings?.taxRateF2Percent).toBe(5);
     expect(settings?.taxRateF3Percent).toBe(0);
 
-    expect(vehiclesCount).toBeGreaterThanOrEqual(2);
-    expect(driversCount).toBeGreaterThanOrEqual(2);
-    expect(counterpartiesCount).toBeGreaterThanOrEqual(2);
-    expect(tripsCount).toBeGreaterThanOrEqual(1);
-    expect(maintenanceCount).toBeGreaterThanOrEqual(1);
-    expect(payoutsCount).toBeGreaterThanOrEqual(2);
-    expect(transactionsCount).toBeGreaterThanOrEqual(4);
+    expect(vehiclesCount).toBeGreaterThanOrEqual(4);
+    expect(driversCount).toBeGreaterThanOrEqual(4);
+    expect(counterpartiesCount).toBeGreaterThanOrEqual(4);
+    expect(tripsCount).toBeGreaterThanOrEqual(5);
+    expect(maintenanceCount).toBeGreaterThanOrEqual(2);
+    expect(payoutsCount).toBeGreaterThanOrEqual(4);
+    expect(transactionsCount).toBeGreaterThanOrEqual(9);
 
     const trip = await prisma.trip.findUnique({
       where: { tripNumber: "TR-2026-0142" },
