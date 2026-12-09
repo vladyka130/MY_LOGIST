@@ -39,7 +39,7 @@ const NAV_LINKS = [
   },
   { href: "/fleet", label: "Парк", Icon: Truck, activePrefix: "/fleet" },
   {
-    href: "/?tab=drivers",
+    href: "/drivers",
     label: "Водії",
     Icon: Users,
     activePrefix: "/drivers",

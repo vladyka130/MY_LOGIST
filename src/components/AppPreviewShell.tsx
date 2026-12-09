@@ -345,6 +345,10 @@ export function AppPreviewShell() {
       router.push("/fleet");
       return;
     }
+    if (tab === "drivers") {
+      router.push("/drivers");
+      return;
+    }
     setActiveTab(tab);
     setPreviewMode("app");
     setMobileMenuOpen(false);

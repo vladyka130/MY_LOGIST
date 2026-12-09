@@ -98,3 +98,88 @@ export const maintenanceCreateSchema = z.object({
   paymentForm: paymentFormSchema,
   tripId: z.string().optional().nullable(),
 });
+
+export const salarySchemeSchema = z.enum([
+  "percent_freight",
+  "per_km",
+  "fixed_trip",
+]);
+
+export const driverStatusSchema = z.enum(["available", "in_trip", "vacation"]);
+
+export const driverCreateSchema = z.object({
+  fullName: z
+    .string()
+    .trim()
+    .min(3, "Вкажіть ПІБ водія (мінімум 3 символи)")
+    .max(120, "ПІБ занадто довге"),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Вкажіть коректний номер телефону")
+    .max(30, "Номер телефону занадто довгий"),
+  address: z
+    .string()
+    .trim()
+    .max(200, "Адреса занадто довга")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  defaultVehicleId: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  salaryScheme: salarySchemeSchema.default("percent_freight"),
+  salaryRate: z.coerce
+    .number({ invalid_type_error: "Ставка ЗП має бути числом" })
+    .min(0, "Ставка ЗП не може бути від’ємною"),
+  perDiemRateUah: z.coerce
+    .number({ invalid_type_error: "Ставка добових має бути числом" })
+    .min(0, "Ставка добових не може бути від’ємною"),
+  status: driverStatusSchema.default("available"),
+  notes: z
+    .string()
+    .trim()
+    .max(500, "Примітки занадто довгі")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
+
+export const driverUpdateSchema = driverCreateSchema.partial();
+
+export const payoutTypeSchema = z.enum([
+  "salary",
+  "per_diem",
+  "bonus",
+  "advance",
+  "deduction",
+]);
+
+export const driverPayoutCreateSchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату (РРРР-ММ-ДД)"),
+  payoutType: payoutTypeSchema,
+  amountUah: z.coerce
+    .number({ invalid_type_error: "Сума має бути числом" })
+    .positive("Сума має бути більшою за 0"),
+  paymentForm: paymentFormSchema,
+  isPaid: z.boolean().default(false),
+  comment: z
+    .string()
+    .trim()
+    .max(300, "Коментар занадто довгий")
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  tripId: z.string().optional().nullable(),
+});
+
+export const driverPayoutSettleSchema = z.object({
+  action: z.enum(["mark_paid", "settle"]),
+  payoutId: z.string().optional(),
+  paymentForm: paymentFormSchema.default("F3"),
+});
