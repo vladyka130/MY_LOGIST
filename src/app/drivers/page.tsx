@@ -589,22 +589,52 @@ export default function DriversPage() {
             />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <Select
-              label="Статус"
-              value={form.status}
-              onChange={(e) =>
-                setForm((p) => ({
-                  ...p,
-                  status: e.target.value as DriverStatus,
-                }))
-              }
-              options={[
-                { value: "available", label: "Вільний" },
-                { value: "in_trip", label: "У рейсі" },
-                { value: "vacation", label: "Відпустка" },
-              ]}
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
+            <div className="elev-inset rounded-xl p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#262522]">
+                  Статус водія
+                </span>
+                <Badge
+                  variant={driverStatusVariant(
+                    editingDriver?.status === "in_trip"
+                      ? "in_trip"
+                      : form.status === "vacation"
+                        ? "vacation"
+                        : "available"
+                  )}
+                  dot
+                >
+                  {driverStatusLabel(
+                    editingDriver?.status === "in_trip"
+                      ? "in_trip"
+                      : form.status === "vacation"
+                        ? "vacation"
+                        : "available"
+                  )}
+                </Badge>
+              </div>
+              <p className="text-[11px] text-[#5C5850]">
+                Статус «У рейсі» / «Вільний» визначається автоматично за
+                активними рейсами.
+              </p>
+              <label className="flex items-center gap-2 text-xs font-medium text-[#262522] cursor-pointer pt-0.5">
+                <input
+                  type="checkbox"
+                  checked={form.status === "vacation"}
+                  disabled={editingDriver?.status === "in_trip"}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      status: e.target.checked ? "vacation" : "available",
+                    }))
+                  }
+                  className="rounded border-[#C9C1B4] accent-[#355C56]"
+                />
+                Водій у відпустці
+              </label>
+            </div>
+
             <Input
               label="Примітки"
               placeholder="Категорії C, CE, ADR"

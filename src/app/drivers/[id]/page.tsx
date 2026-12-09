@@ -214,7 +214,13 @@ export default function DriverDetailPage() {
       title={driver ? driver.fullName : "Картка водія"}
       subtitle={
         driver
-          ? `${driver.phone}${driver.defaultVehicle ? ` • ${driver.defaultVehicle.plateNumber}` : ""}`
+          ? `${driver.phone}${driver.defaultVehicle ? ` • ${driver.defaultVehicle.plateNumber}` : ""} • ${
+              driver.status === "in_trip"
+                ? "У рейсі (автоматично)"
+                : driver.status === "vacation"
+                  ? "Відпустка"
+                  : "Вільний (автоматично)"
+            }`
           : "Деталізація нарахувань, авансів та рейсів"
       }
       headerActions={

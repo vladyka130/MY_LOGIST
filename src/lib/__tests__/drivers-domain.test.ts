@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateDriverBalance,
   calculateDriverSalaryForTrip,
+  resolveDriverStatus,
 } from "@/lib/calculations";
 import {
   driverCreateSchema,
@@ -81,5 +82,12 @@ describe("T06: Розрахунок балансу водія (AC04) та вал
       tripSalaryRateOverride: 15,
     });
     expect(overrideSalary).toBe(6000);
+  });
+
+  it("автоматично визначає статус водія за наявністю активного рейсу", () => {
+    expect(resolveDriverStatus("available", 1)).toBe("in_trip");
+    expect(resolveDriverStatus("in_trip", 0)).toBe("available");
+    expect(resolveDriverStatus("vacation", 0)).toBe("vacation");
+    expect(resolveDriverStatus("vacation", 1)).toBe("in_trip");
   });
 });

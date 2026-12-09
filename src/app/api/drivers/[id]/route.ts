@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { calculateDriverBalance } from "@/lib/calculations";
+import {
+  calculateDriverBalance,
+  resolveDriverStatus,
+} from "@/lib/calculations";
 import { prisma } from "@/lib/prisma";
 import { driverUpdateSchema } from "@/lib/validators";
 
@@ -22,29 +25,34 @@ export async function GET(request: Request, context: RouteContext) {
           }
         : undefined;
 
-    const driver = await prisma.driver.findUnique({
-      where: { id },
-      include: {
-        defaultVehicle: {
-          select: { id: true, plateNumber: true, brand: true, model: true },
-        },
-        trips: {
-          where: dateFilter ? { startDate: dateFilter } : undefined,
-          orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
-          include: {
-            vehicle: { select: { id: true, plateNumber: true, brand: true } },
-            counterparty: { select: { id: true, name: true } },
+    const [driver, activeTripsCount] = await Promise.all([
+      prisma.driver.findUnique({
+        where: { id },
+        include: {
+          defaultVehicle: {
+            select: { id: true, plateNumber: true, brand: true, model: true },
+          },
+          trips: {
+            where: dateFilter ? { startDate: dateFilter } : undefined,
+            orderBy: [{ startDate: "desc" }, { createdAt: "desc" }],
+            include: {
+              vehicle: { select: { id: true, plateNumber: true, brand: true } },
+              counterparty: { select: { id: true, name: true } },
+            },
+          },
+          payouts: {
+            where: dateFilter ? { date: dateFilter } : undefined,
+            orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+            include: {
+              trip: { select: { id: true, tripNumber: true } },
+            },
           },
         },
-        payouts: {
-          where: dateFilter ? { date: dateFilter } : undefined,
-          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
-          include: {
-            trip: { select: { id: true, tripNumber: true } },
-          },
-        },
-      },
-    });
+      }),
+      prisma.trip.count({
+        where: { driverId: id, status: "in_progress" },
+      }),
+    ]);
 
     if (!driver) {
       return NextResponse.json(
@@ -54,8 +62,12 @@ export async function GET(request: Request, context: RouteContext) {
     }
 
     const balance = calculateDriverBalance(driver.payouts);
+    const computedStatus = resolveDriverStatus(driver.status, activeTripsCount);
 
-    return NextResponse.json({ driver, balance }, { status: 200 });
+    return NextResponse.json(
+      { driver: { ...driver, status: computedStatus }, balance },
+      { status: 200 }
+    );
   } catch {
     return NextResponse.json(
       { error: "Не вдалося завантажити картку водія" },

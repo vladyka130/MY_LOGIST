@@ -219,4 +219,70 @@ test.describe("T06: Модуль «Водії» (/drivers), баланс ЗП т
     await dialog.getByLabel(/Схема ЗП/).selectOption("percent_freight");
     await expect(dialog.getByLabel(/Ставка ЗП \(% від фрахту\)/)).toBeVisible();
   });
+
+  test("T06: Статус водія автоматично підтягується з активних рейсів (У рейсі / Вільний)", async ({
+    page,
+  }) => {
+    const suffix = String(Date.now()).slice(-6);
+    const tempDriverId = `drv-auto-${suffix}`;
+    const tempTripId = `trp-auto-${suffix}`;
+    const driverName = `Автостатус Водій ${suffix}`;
+
+    await prisma.driver.create({
+      data: {
+        id: tempDriverId,
+        fullName: driverName,
+        phone: "+380673334455",
+        salaryScheme: "percent_freight",
+        salaryRate: 12,
+        perDiemRateUah: 500,
+        status: "available",
+      },
+    });
+
+    await prisma.trip.create({
+      data: {
+        id: tempTripId,
+        tripNumber: `TR-AUTO-${suffix}`,
+        vehicleId: "veh-002",
+        driverId: tempDriverId,
+        counterpartyId: "cnt-001",
+        origin: "Київ",
+        destination: "Одеса",
+        startDate: "2026-12-09",
+        tripDays: 2,
+        distanceLoadedKm: 480,
+        distanceEmptyKm: 0,
+        cargoDescription: "Тест статусу",
+        cargoType: "standard",
+        weightLoadedTons: 20,
+        freightAmount: 40000,
+        paymentForm: "F2",
+        taxRatePercent: 5,
+        status: "in_progress",
+      },
+    });
+
+    try {
+      await loginAsOwner(page);
+      await page.goto("/drivers");
+
+      const row = page.locator("tr", { hasText: driverName });
+      await expect(row).toContainText("У рейсі");
+
+      // Завершуємо рейс -> статус автоматично стає «Вільний»
+      await prisma.trip.update({
+        where: { id: tempTripId },
+        data: { status: "completed" },
+      });
+
+      await page.reload();
+      await expect(page.locator("tr", { hasText: driverName })).toContainText(
+        "Вільний"
+      );
+    } finally {
+      await prisma.trip.deleteMany({ where: { id: tempTripId } });
+      await prisma.driver.deleteMany({ where: { id: tempDriverId } });
+    }
+  });
 });

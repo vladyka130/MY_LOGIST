@@ -1,4 +1,19 @@
-import type { PayoutType, SalaryScheme } from "@/types/models";
+import type { DriverStatus, PayoutType, SalaryScheme } from "@/types/models";
+
+/**
+ * Автоматично визначає актуальний статус водія на основі активних рейсів (`in_progress`):
+ * - якщо є активний рейс -> "in_trip"
+ * - якщо немає активних рейсів і водій у відпустці -> "vacation"
+ * - інакше -> "available" ("Вільний")
+ */
+export function resolveDriverStatus(
+  storedStatus: DriverStatus | string,
+  activeTripsCount: number
+): DriverStatus {
+  if (activeTripsCount > 0) return "in_trip";
+  if (storedStatus === "vacation") return "vacation";
+  return "available";
+}
 
 export interface TripSalaryCalculationInput {
   freightAmountUah: number;

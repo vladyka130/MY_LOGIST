@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { calculateDriverBalance } from "@/lib/calculations";
+import {
+  calculateDriverBalance,
+  resolveDriverStatus,
+} from "@/lib/calculations";
 import { prisma } from "@/lib/prisma";
 import { driverCreateSchema } from "@/lib/validators";
 
@@ -12,16 +15,17 @@ export async function GET(request: Request) {
 
     const [drivers, vehicles] = await Promise.all([
       prisma.driver.findMany({
-        where: {
-          ...(includeArchived ? {} : { isArchived: false }),
-          ...(status !== "ALL" ? { status } : {}),
-        },
+        where: includeArchived ? {} : { isArchived: false },
         include: {
           defaultVehicle: {
             select: { id: true, plateNumber: true, brand: true, model: true },
           },
           payouts: {
             select: { payoutType: true, amountUah: true, isPaid: true },
+          },
+          trips: {
+            where: { status: "in_progress" },
+            select: { id: true },
           },
           _count: {
             select: { trips: true, payouts: true },
@@ -39,6 +43,7 @@ export async function GET(request: Request) {
     const enriched = drivers
       .map((d) => {
         const balance = calculateDriverBalance(d.payouts);
+        const computedStatus = resolveDriverStatus(d.status, d.trips.length);
         return {
           id: d.id,
           fullName: d.fullName,
@@ -49,7 +54,7 @@ export async function GET(request: Request) {
           salaryScheme: d.salaryScheme,
           salaryRate: d.salaryRate,
           perDiemRateUah: d.perDiemRateUah,
-          status: d.status,
+          status: computedStatus,
           notes: d.notes,
           isArchived: d.isArchived,
           _count: d._count,
@@ -57,6 +62,7 @@ export async function GET(request: Request) {
         };
       })
       .filter((d) => {
+        if (status !== "ALL" && d.status !== status) return false;
         if (!search) return true;
         return `${d.fullName} ${d.phone} ${d.defaultVehicle?.plateNumber ?? ""}`
           .toLowerCase()
