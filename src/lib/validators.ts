@@ -255,6 +255,234 @@ export const counterpartyCreateSchema = z.object({
 
 export const counterpartyUpdateSchema = counterpartyCreateSchema.partial();
 
+export const tripStatusSchema = z.enum([
+  "planned",
+  "in_progress",
+  "completed",
+  "cancelled",
+]);
+
+export const cargoTypeSchema = z.enum([
+  "standard",
+  "bulk",
+  "refrigerated",
+  "adr",
+  "oversized",
+  "palletized",
+]);
+
+export const currencySchema = z.enum(["UAH", "EUR", "USD"]);
+
+export const tripExpenseCategorySchema = z.enum(["fuel", "parking", "toll", "other"]);
+
+const optionalText = (maxLength: number, tooLongMessage: string) =>
+  z
+    .string()
+    .trim()
+    .max(maxLength, tooLongMessage)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null));
+
+const optionalIsoDate = (label: string) =>
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, `Оберіть коректну дату (${label})`)
+    .optional()
+    .nullable()
+    .transform((v) => (v && v.length > 0 ? v : null));
+
+export const tripExpenseInputSchema = z.object({
+  id: z.string().optional(),
+  category: tripExpenseCategorySchema,
+  amountUah: z.coerce
+    .number({
+      invalid_type_error: "Сума витрати має бути числом більшим за 0",
+    })
+    .positive("Сума витрати має бути більшою за 0")
+    .max(10_000_000, "Сума витрати занадто велика"),
+  paymentForm: paymentFormSchema,
+  fuelLiters: z.coerce
+    .number({ invalid_type_error: "Кількість літрів має бути числом" })
+    .positive("Кількість літрів має бути більшою за 0")
+    .optional()
+    .nullable(),
+  fuelStationName: optionalText(60, "Назва АЗС занадто довга"),
+});
+
+export const tripInputSchema = z
+  .object({
+    vehicleId: z.string().min(1, "Оберіть транспортний засіб"),
+    driverId: z.string().min(1, "Оберіть водія"),
+    counterpartyId: z.string().min(1, "Оберіть замовника"),
+    origin: z
+      .string()
+      .trim()
+      .min(2, "Вкажіть точку А (звідки)")
+      .max(120, "Назва населеного пункту занадто довга"),
+    destination: z
+      .string()
+      .trim()
+      .min(2, "Вкажіть точку Б (куди)")
+      .max(120, "Назва населеного пункту занадто довга"),
+    startDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть дату виїзду"),
+    endDate: optionalIsoDate("дата повернення"),
+    tripDays: z.coerce
+      .number({
+        invalid_type_error: "Кількість днів у відрядженні має бути цілим числом від 1",
+      })
+      .int("Кількість днів у відрядженні має бути цілим числом")
+      .min(1, "Кількість днів у відрядженні має бути не менше 1")
+      .max(60, "Кількість днів у відрядженні не може перевищувати 60"),
+    distanceLoadedKm: z.coerce
+      .number({ invalid_type_error: "Кілометраж має бути більшим за 0" })
+      .int("Кілометраж має бути цілим числом")
+      .positive("Кілометраж має бути більшим за 0"),
+    distanceEmptyKm: z.coerce
+      .number({
+        invalid_type_error: "Кілометраж порожняком не може бути від’ємним",
+      })
+      .int("Кілометраж порожняком має бути цілим числом")
+      .min(0, "Кілометраж порожняком не може бути від’ємним")
+      .default(0),
+    odometerStartKm: z.coerce
+      .number({ invalid_type_error: "Показання одометра має бути числом" })
+      .int("Показання одометра має бути цілим числом")
+      .min(0, "Показання одометра не може бути від’ємним")
+      .optional()
+      .nullable(),
+    odometerEndKm: z.coerce
+      .number({ invalid_type_error: "Показання одометра має бути числом" })
+      .int("Показання одометра має бути цілим числом")
+      .min(0, "Показання одометра не може бути від’ємним")
+      .optional()
+      .nullable(),
+    cargoDescription: z
+      .string()
+      .trim()
+      .min(2, "Вкажіть опис вантажу")
+      .max(300, "Опис вантажу занадто довгий"),
+    cargoType: cargoTypeSchema.default("standard"),
+    cargoQuantity: optionalText(60, "Кількість вантажу занадто довга"),
+    weightLoadedTons: z.coerce
+      .number({
+        invalid_type_error: "Тоннаж завантаження має бути числом більшим за 0",
+      })
+      .positive("Тоннаж завантаження має бути більшим за 0")
+      .max(100, "Тоннаж завантаження занадто великий"),
+    weightUnloadedTons: z.coerce
+      .number({
+        invalid_type_error: "Тоннаж вивантаження має бути числом від 0",
+      })
+      .min(0, "Тоннаж вивантаження не може бути від’ємним")
+      .max(100, "Тоннаж вивантаження занадто великий")
+      .optional()
+      .nullable(),
+    shortageNote: optionalText(300, "Примітка про нестачу занадто довга"),
+    freightAmount: z.coerce
+      .number({ invalid_type_error: "Ціна доставки має бути більшою за 0" })
+      .positive("Ціна доставки має бути більшою за 0")
+      .max(100_000_000, "Ціна доставки занадто велика"),
+    currency: currencySchema.default("UAH"),
+    exchangeRate: z.coerce
+      .number({ invalid_type_error: "Курс має бути числом більшим за 0" })
+      .positive("Курс має бути більшим за 0")
+      .default(1),
+    paymentForm: paymentFormSchema,
+    status: tripStatusSchema.default("completed"),
+    expenses: z.array(tripExpenseInputSchema).max(30, "Забагато витрат для одного рейса").default([]),
+  })
+  .superRefine((data, ctx) => {
+    if (data.endDate && data.endDate < data.startDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endDate"],
+        message: "Дата повернення не може бути раніше за дату виїзду",
+      });
+    }
+    if (data.origin.toLowerCase() === data.destination.toLowerCase()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["destination"],
+        message: "Точка Б має відрізнятися від точки А",
+      });
+    }
+    if (
+      data.odometerStartKm !== null &&
+      data.odometerStartKm !== undefined &&
+      data.odometerEndKm !== null &&
+      data.odometerEndKm !== undefined &&
+      data.odometerEndKm < data.odometerStartKm
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["odometerEndKm"],
+        message: "Кінцеве показання одометра не може бути меншим за початкове",
+      });
+    }
+    const seenIds = new Set<string>();
+    data.expenses.forEach((expense, index) => {
+      if (expense.id) {
+        if (seenIds.has(expense.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["expenses", index, "id"],
+            message: "Витрата дублюється",
+          });
+        }
+        seenIds.add(expense.id);
+      }
+      if (
+        expense.category !== "fuel" &&
+        ((expense.fuelLiters ?? null) !== null ||
+          (expense.fuelStationName ?? null) !== null)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["expenses", index, "category"],
+          message: "Літри та АЗС вказуються лише для витрати «Пальне»",
+        });
+      }
+    });
+  });
+
+export type TripInput = z.infer<typeof tripInputSchema>;
+export type TripExpenseInput = z.infer<typeof tripExpenseInputSchema>;
+
+export const tripListQuerySchema = z.object({
+  dateFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Некоректна дата початку періоду")
+    .optional(),
+  dateTo: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Некоректна дата кінця періоду")
+    .optional(),
+  vehicleId: z.string().optional(),
+  driverId: z.string().optional(),
+  counterpartyId: z.string().optional(),
+  paymentForm: paymentFormSchema.optional(),
+  paymentStatus: z.enum(["pending", "paid", "overdue"]).optional(),
+  status: tripStatusSchema.optional(),
+  search: z.string().trim().max(100, "Пошуковий запит занадто довгий").optional(),
+});
+
+export type TripListQuery = z.infer<typeof tripListQuerySchema>;
+
+/** Перетворює помилки Zod на мапу «шлях поля -> перше повідомлення» (напр. expenses.0.amountUah). */
+export function collectZodFieldErrors(issues: z.ZodIssue[]): Record<string, string> {
+  const fieldErrors: Record<string, string> = {};
+  for (const issue of issues) {
+    const key = issue.path.map(String).join(".") || "form";
+    if (!fieldErrors[key]) {
+      fieldErrors[key] = issue.message;
+    }
+  }
+  return fieldErrors;
+}
+
 export const appSettingsUpdateSchema = z.object({
   companyName: z
     .string()

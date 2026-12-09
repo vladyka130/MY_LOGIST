@@ -1,4 +1,145 @@
-import type { DriverStatus, PayoutType, SalaryScheme } from "@/types/models";
+import type {
+  DriverStatus,
+  PaymentForm,
+  PayoutType,
+  SalaryScheme,
+} from "@/types/models";
+
+export function roundMoney(value: number): number {
+  return Number(value.toFixed(2));
+}
+
+export type TaxRates = Record<PaymentForm, number>;
+
+export function resolveTripTaxRate(
+  paymentForm: PaymentForm,
+  taxRates: TaxRates
+): number {
+  if (paymentForm === "F1") return taxRates.F1;
+  if (paymentForm === "F2") return taxRates.F2;
+  return taxRates.F3;
+}
+
+export function calculateTripTaxAmount(
+  freightAmountUah: number,
+  taxRatePercent: number
+): number {
+  return roundMoney((freightAmountUah * taxRatePercent) / 100);
+}
+
+export function calculatePerDiem(
+  tripDays: number,
+  perDiemRateUah: number
+): number {
+  return roundMoney(tripDays * perDiemRateUah);
+}
+
+export interface TripFinanceInput {
+  freightAmount: number;
+  exchangeRate: number;
+  paymentForm: PaymentForm;
+  taxRates: TaxRates;
+  tripDays: number;
+  perDiemRateUah: number;
+  driverSalaryScheme: SalaryScheme;
+  driverSalaryRate: number;
+  totalDistanceKm: number;
+  /** Суми витрат у дорозі, уведених у формі рейсу (уже в грн) */
+  expenseAmountsUah: ReadonlyArray<number>;
+}
+
+export interface TripFinanceSummary {
+  freightAmountUah: number;
+  taxRatePercent: number;
+  taxAmountUah: number;
+  roadExpensesUah: number;
+  driverSalaryUah: number;
+  perDiemUah: number;
+  totalExpensesUah: number;
+  netProfitUah: number;
+}
+
+/**
+ * Фінанси рейса за формулою DATA_MODEL.md:
+ * netProfitUah = фрахт (у грн) − податок форми оплати − (витрати в дорозі + ЗП водія + добові).
+ * Збитковий рейс дає від'ємний прибуток — не обрізається до 0.
+ */
+export function calculateTripFinance(input: TripFinanceInput): TripFinanceSummary {
+  const freightAmountUah = roundMoney(
+    input.freightAmount * input.exchangeRate
+  );
+  const taxRatePercent = resolveTripTaxRate(input.paymentForm, input.taxRates);
+  const taxAmountUah = calculateTripTaxAmount(
+    freightAmountUah,
+    taxRatePercent
+  );
+  const roadExpensesUah = roundMoney(
+    input.expenseAmountsUah.reduce((sum, amount) => sum + amount, 0)
+  );
+  const driverSalaryUah = calculateDriverSalaryForTrip({
+    freightAmountUah,
+    totalDistanceKm: input.totalDistanceKm,
+    driverSalaryScheme: input.driverSalaryScheme,
+    driverSalaryRate: input.driverSalaryRate,
+  });
+  const perDiemUah = calculatePerDiem(input.tripDays, input.perDiemRateUah);
+  const totalExpensesUah = roundMoney(
+    roadExpensesUah + driverSalaryUah + perDiemUah
+  );
+  const netProfitUah = roundMoney(
+    freightAmountUah - taxAmountUah - totalExpensesUah
+  );
+
+  return {
+    freightAmountUah,
+    taxRatePercent,
+    taxAmountUah,
+    roadExpensesUah,
+    driverSalaryUah,
+    perDiemUah,
+    totalExpensesUah,
+    netProfitUah,
+  };
+}
+
+export interface WeightDiffSummary {
+  weightDiffTons: number;
+  /** Відсоток різниці від тоннажу завантаження; 0, якщо завантаження не вказане */
+  weightDiffPercent: number;
+}
+
+/**
+ * Різниця тоннажу: weightUnloadedTons − weightLoadedTons (нестача — від'ємна).
+ * Якщо тоннаж вивантаження не вказаний, різниця вважається нульовою.
+ */
+export function calculateWeightDiff(
+  weightLoadedTons: number,
+  weightUnloadedTons: number | null
+): WeightDiffSummary {
+  const weightDiffTons =
+    weightUnloadedTons === null
+      ? 0
+      : Number((weightUnloadedTons - weightLoadedTons).toFixed(3));
+  const weightDiffPercent =
+    weightLoadedTons > 0
+      ? Number(((weightDiffTons / weightLoadedTons) * 100).toFixed(2))
+      : 0;
+  return { weightDiffTons, weightDiffPercent };
+}
+
+/** Номер рейса виду TR-2026-0147 — наступний за найбільшим існуючим у році виїзду. */
+export function computeNextTripNumber(
+  existingNumbers: ReadonlyArray<string>,
+  year: number
+): string {
+  const prefix = `TR-${year}-`;
+  const maxSequence = existingNumbers.reduce((max, number) => {
+    if (!number.startsWith(prefix)) return max;
+    const sequence = Number.parseInt(number.slice(prefix.length), 10);
+    return Number.isFinite(sequence) ? Math.max(max, sequence) : max;
+  }, 0);
+  return `${prefix}${String(maxSequence + 1).padStart(4, "0")}`;
+}
 
 /**
  * Автоматично визначає актуальний статус водія на основі активних рейсів (`in_progress`):
