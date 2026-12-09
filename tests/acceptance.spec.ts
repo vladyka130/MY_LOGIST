@@ -113,4 +113,44 @@ test.describe("My-LOGIST E2E (поточний стан застосунку)", 
 
     await expect(page.getByText("TR-2026-0143")).toBeVisible();
   });
+
+  test("AC05: Фільтрація рейсів на головній сторінці за оплатою, водієм, авто та статусом «Авто у рейсі»", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    const filterGroup = page.getByRole("group", {
+      name: "Фільтр рейсів на головній",
+    });
+    await expect(filterGroup).toBeVisible();
+
+    // Очікує оплату -> TR-2026-0145, TR-2026-0144 видимі; TR-2026-0146 (paid) прихований
+    await filterGroup.getByRole("button", { name: "Очікує оплату" }).click();
+    await expect(page.getByText("TR-2026-0145")).toBeVisible();
+    await expect(page.getByText("TR-2026-0146")).toBeHidden();
+
+    // Оплачені -> TR-2026-0146 видимий; TR-2026-0145 (pending) прихований
+    await filterGroup.getByRole("button", { name: "Оплачені" }).click();
+    await expect(page.getByText("TR-2026-0146")).toBeVisible();
+    await expect(page.getByText("TR-2026-0145")).toBeHidden();
+
+    // Авто у рейсі -> TR-2026-0146 і TR-2026-0144 видимі; TR-2026-0143 прихований
+    await filterGroup.getByRole("button", { name: "Авто у рейсі" }).click();
+    await expect(page.getByText("TR-2026-0146")).toBeVisible();
+    await expect(page.getByText("TR-2026-0144")).toBeVisible();
+    await expect(page.getByText("TR-2026-0143")).toBeHidden();
+
+    // Скинути до «Усі» і перевірити фільтр по водію та авто
+    await filterGroup.getByRole("button", { name: "Усі" }).click();
+    await page.getByLabel("Фільтр по водію").selectOption("Мельник Андрій");
+    await expect(page.getByText("TR-2026-0145")).toBeVisible();
+    await expect(page.getByText("TR-2026-0146")).toBeHidden();
+
+    await page.getByRole("button", { name: "Скинути фільтри" }).click();
+    await page
+      .getByLabel("Фільтр по авто")
+      .selectOption("Scania R450 • AA 8820 HT");
+    await expect(page.getByText("TR-2026-0143")).toBeVisible();
+    await expect(page.getByText("TR-2026-0146")).toBeHidden();
+  });
 });

@@ -50,6 +50,7 @@ type SidebarTabKey =
   | "settings";
 type PreviewStateMode = "app" | "loading" | "empty" | "primitives";
 type TripFilterKey = "ALL" | "F1" | "F2" | "F3" | "PENDING" | "ALERT";
+type HomeTripFilterKey = "ALL" | "PAID" | "PENDING" | "IN_TRIP";
 type ExpenseCategory = "ПММ" | "Ремонт / ТО" | "Стоянка / Інше";
 
 interface DemoTripItem {
@@ -66,6 +67,7 @@ interface DemoTripItem {
   freight: number;
   form: PaymentFormCode;
   status: TripPaymentStatus;
+  inProgress?: boolean;
   profit: number;
 }
 
@@ -94,6 +96,7 @@ const INITIAL_TRIPS: DemoTripItem[] = [
     freight: 48000,
     form: "F1",
     status: "paid",
+    inProgress: true,
     profit: 14620,
   },
   {
@@ -126,6 +129,7 @@ const INITIAL_TRIPS: DemoTripItem[] = [
     freight: 74500,
     form: "F1",
     status: "pending",
+    inProgress: true,
     profit: 22090,
   },
   {
@@ -286,6 +290,10 @@ export function AppPreviewShell() {
   const [expenses, setExpenses] = useState<DemoExpenseItem[]>(INITIAL_EXPENSES);
 
   const [tripFilter, setTripFilter] = useState<TripFilterKey>("ALL");
+  const [homeTripFilter, setHomeTripFilter] =
+    useState<HomeTripFilterKey>("ALL");
+  const [homeDriverFilter, setHomeDriverFilter] = useState<string>("ALL");
+  const [homeTruckFilter, setHomeTruckFilter] = useState<string>("ALL");
   const [expenseFilter, setExpenseFilter] = useState<"ALL" | ExpenseCategory>(
     "ALL"
   );
@@ -331,6 +339,16 @@ export function AppPreviewShell() {
     });
   }, [expenses, dateFrom, dateTo]);
 
+  const driverOptions = useMemo(
+    () => Array.from(new Set(trips.map((t) => t.driver))).sort(),
+    [trips]
+  );
+
+  const truckOptions = useMemo(
+    () => Array.from(new Set(trips.map((t) => t.truck))).sort(),
+    [trips]
+  );
+
   const homeTrips = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return periodTrips;
@@ -340,6 +358,21 @@ export function AppPreviewShell() {
         .includes(q)
     );
   }, [periodTrips, searchQuery]);
+
+  const filteredHomeTrips = useMemo(() => {
+    return homeTrips.filter((t) => {
+      if (homeTripFilter === "PAID" && t.status !== "paid") return false;
+      if (homeTripFilter === "PENDING" && t.status !== "pending") return false;
+      if (homeTripFilter === "IN_TRIP" && !t.inProgress) return false;
+      if (homeDriverFilter !== "ALL" && t.driver !== homeDriverFilter) {
+        return false;
+      }
+      if (homeTruckFilter !== "ALL" && t.truck !== homeTruckFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [homeTrips, homeTripFilter, homeDriverFilter, homeTruckFilter]);
 
   const filteredRegistryTrips = useMemo(() => {
     return homeTrips.filter((t) => {
@@ -550,6 +583,13 @@ export function AppPreviewShell() {
           <td className="py-3.5 px-4 align-top">
             <div className="font-medium text-[#262522]">{t.truck}</div>
             <div className="text-xs text-[#5C5850]">{t.driver}</div>
+            {t.inProgress ? (
+              <div className="mt-1">
+                <Badge variant="f1" dot>
+                  Авто у рейсі
+                </Badge>
+              </div>
+            ) : null}
           </td>
           <td className="py-3.5 px-4 align-top text-right tabular-nums text-[#262522]">
             {t.kmLabel}
@@ -1115,34 +1155,114 @@ export function AppPreviewShell() {
 
               {/* Ряд 2 на Головній (піднято вгору): Рейси за обраний період */}
               <section className="elev-raised rounded-2xl overflow-hidden">
-                <div className="p-4 sm:p-5 border-b border-[#DFD8CC] flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-bold text-[#262522]">
-                      Рейси за обраний період
-                    </h2>
-                    <p className="text-xs text-[#5C5850]">
-                      Зведений перелік перевезень за вибрані дати «від — до»
-                    </p>
+                <div className="p-4 sm:p-5 border-b border-[#DFD8CC] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-bold text-[#262522]">
+                        Рейси за обраний період
+                      </h2>
+                      <p className="text-xs text-[#5C5850]">
+                        Зведений перелік перевезень за вибрані дати «від — до»
+                      </p>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleSelectTab("trips")}
+                    >
+                      Відкрити вкладку «Рейси» →
+                    </Button>
                   </div>
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleSelectTab("trips")}
-                  >
-                    Відкрити вкладку «Рейси» →
-                  </Button>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div
+                      role="group"
+                      aria-label="Фільтр рейсів на головній"
+                      className="elev-inset p-1 rounded-full flex flex-wrap items-center gap-1 text-xs"
+                    >
+                      {(
+                        [
+                          { key: "ALL", label: "Усі" },
+                          { key: "PAID", label: "Оплачені" },
+                          { key: "PENDING", label: "Очікує оплату" },
+                          { key: "IN_TRIP", label: "Авто у рейсі" },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.key}
+                          type="button"
+                          onClick={() => setHomeTripFilter(f.key)}
+                          className={[
+                            "px-3 py-1 rounded-full transition cursor-pointer",
+                            homeTripFilter === f.key
+                              ? "font-semibold ui-btn-primary"
+                              : "font-medium text-[#5C5850] hover:text-[#262522]",
+                          ].join(" ")}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <select
+                      aria-label="Фільтр по водію"
+                      value={homeDriverFilter}
+                      onChange={(e) => setHomeDriverFilter(e.target.value)}
+                      className="ui-field rounded-full px-3.5 py-1.5 text-xs font-medium text-[#262522] cursor-pointer"
+                    >
+                      <option value="ALL">Усі водії</option>
+                      {driverOptions.map((driver) => (
+                        <option key={driver} value={driver}>
+                          {driver}
+                        </option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="Фільтр по авто"
+                      value={homeTruckFilter}
+                      onChange={(e) => setHomeTruckFilter(e.target.value)}
+                      className="ui-field rounded-full px-3.5 py-1.5 text-xs font-medium text-[#262522] cursor-pointer"
+                    >
+                      <option value="ALL">Усі авто</option>
+                      {truckOptions.map((truck) => (
+                        <option key={truck} value={truck}>
+                          {truck}
+                        </option>
+                      ))}
+                    </select>
+
+                    {homeTripFilter !== "ALL" ||
+                    homeDriverFilter !== "ALL" ||
+                    homeTruckFilter !== "ALL" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHomeTripFilter("ALL");
+                          setHomeDriverFilter("ALL");
+                          setHomeTruckFilter("ALL");
+                        }}
+                        className="px-3 py-1.5 rounded-full text-xs font-medium text-[#8A4233] hover:bg-black/5 transition cursor-pointer"
+                      >
+                        Скинути фільтри
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
-                {homeTrips.length === 0 ? (
+                {filteredHomeTrips.length === 0 ? (
                   <EmptyState
                     compact
-                    title="За вибраний період рейсів не знайдено"
-                    description="Змініть діапазон дат «від — до» або очистіть рядок пошуку."
-                    actionLabel="Скинути період і пошук"
+                    title="За вибраними фільтрами рейсів не знайдено"
+                    description="Змініть статус оплати, водія, авто або діапазон дат «від — до»."
+                    actionLabel="Скинути всі фільтри"
                     onAction={() => {
                       setDateFrom("2026-12-01");
                       setDateTo("2026-12-31");
                       setSearchQuery("");
+                      setHomeTripFilter("ALL");
+                      setHomeDriverFilter("ALL");
+                      setHomeTruckFilter("ALL");
                     }}
                   />
                 ) : (
@@ -1163,7 +1283,7 @@ export function AppPreviewShell() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[#E2DBD0] text-xs sm:text-sm">
-                        {renderTripsTableRows(homeTrips)}
+                        {renderTripsTableRows(filteredHomeTrips)}
                       </tbody>
                     </table>
                   </div>
