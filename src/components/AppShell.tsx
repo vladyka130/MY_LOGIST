@@ -69,7 +69,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col">
-      <div className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-4 sm:py-5 flex flex-col lg:flex-row gap-4 sm:gap-5">
+      <div className="flex-1 w-full px-3 sm:px-5 lg:px-6 py-4 sm:py-5 flex flex-col lg:flex-row gap-4 sm:gap-5">
         <div className="lg:hidden flex items-center justify-between elev-raised rounded-2xl px-4 py-3">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-xl ui-btn-primary flex items-center justify-center">

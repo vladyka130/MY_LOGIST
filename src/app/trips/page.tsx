@@ -638,7 +638,7 @@ export default function TripsPage() {
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-3 py-3 text-right">
+                      <td className="px-3 py-3 text-right whitespace-nowrap">
                         <Button
                           variant="ghost"
                           size="sm"
