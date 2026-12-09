@@ -580,12 +580,13 @@ export async function updateTrip(
   }
   if (
     perDiemPayout?.isPaid &&
-    finance.perDiemUah !== perDiemPayout.amountUah
+    (finance.perDiemUah !== perDiemPayout.amountUah ||
+      data.driverId !== perDiemPayout.driverId)
   ) {
     throw new TripDomainError(
       400,
-      "Добові за цей рейс вже виплачені. Зміни, що інакше обчислюють їхню суму, не можна зберегти — спочатку скоригуйте нарахування у картці водія.",
-      { tripDays: "Добові вже виплачені — кількість днів змінювати не можна" }
+      "Добові за цей рейс вже виплачені. Зміни, що інакше обчислюють їхню суму або змінюють водія, не можна зберегти — спочатку скоригуйте нарахування у картці водія.",
+      { tripDays: "Добові вже виплачені — кількість днів або водія змінювати не можна" }
     );
   }
 

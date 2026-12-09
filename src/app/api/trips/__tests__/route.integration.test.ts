@@ -823,7 +823,7 @@ describe("T08 (інтеграція, ізольована БД): /api/trips", ()
       expect((await db.trip.findUniqueOrThrow({ where: { id: trip.id } })).netProfitUah).toBe(22090);
     });
 
-    it("не дає змінити кількість днів після виплати добових", async () => {
+    it("не дає змінити кількість днів або водія після виплати добових", async () => {
       const trip = await createAc02Trip();
       const perDiem = await db.driverPayout.findFirstOrThrow({
         where: { tripId: trip.id, payoutType: "per_diem" },
@@ -833,6 +833,14 @@ describe("T08 (інтеграція, ізольована БД): /api/trips", ()
       const blocked = await patchTrip(trip.id, { ...ac02Input(), tripDays: 4 });
       expect(blocked.status).toBe(400);
       expect((await blocked.json()).fieldErrors.tripDays).toBeTruthy();
+
+      const blockedDriver = await patchTrip(trip.id, { ...ac02Input(), driverId: "drv-km" });
+      expect(blockedDriver.status).toBe(400);
+      const blockedDriverBody = await blockedDriver.json();
+      expect(blockedDriverBody.error).toContain("Добові за цей рейс вже виплачені");
+      const storedTrip = await db.trip.findUniqueOrThrow({ where: { id: trip.id } });
+      const payouts = await db.driverPayout.findMany({ where: { tripId: trip.id } });
+      expect(payouts.every((p) => p.driverId === storedTrip.driverId)).toBe(true);
 
       const sameAmount = await patchTrip(trip.id, { ...ac02Input(), origin: "Жмеринка" });
       expect(sameAmount.status).toBe(200);
