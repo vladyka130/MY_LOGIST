@@ -24,7 +24,7 @@ interface AppShellProps {
 
 const NAV_LINKS = [
   { href: "/", label: "Головна", Icon: Home, activePrefix: "/" },
-  { href: "/?tab=trips", label: "Рейси", Icon: Map, activePrefix: "/trips" },
+  { href: "/trips", label: "Рейси", Icon: Map, activePrefix: "/trips" },
   {
     href: "/?tab=expenses",
     label: "Витрати",
