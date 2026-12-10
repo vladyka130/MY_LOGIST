@@ -1,0 +1,280 @@
+import { PrismaClient } from "@prisma/client";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { GET as GET_EXPORT } from "@/app/api/backup/export/route";
+import { POST as POST_RESTORE } from "@/app/api/backup/restore/route";
+import { decryptAes256Gcm } from "@/lib/crypto";
+import {
+  INTEGRATION_DATABASE_URL,
+  INTEGRATION_SETTINGS_MARKER,
+} from "../../../../../vitest.integration.setup";
+
+const RESTORE_URL = "http://localhost/api/backup/restore";
+const ORIGINAL_HASH = "plain-test-hash";
+
+const db = new PrismaClient();
+
+const ENTITY_KEYS = [
+  "appSettings",
+  "vehicles",
+  "drivers",
+  "counterparties",
+  "trips",
+  "maintenanceRecords",
+  "driverPayouts",
+  "financialTransactions",
+] as const;
+
+async function resetDatabase() {
+  await db.financialTransaction.deleteMany();
+  await db.driverPayout.deleteMany();
+  await db.maintenanceRecord.deleteMany();
+  await db.trip.deleteMany();
+  await db.vehicle.deleteMany();
+  await db.driver.deleteMany();
+  await db.counterparty.deleteMany();
+  await db.appSettings.deleteMany();
+
+  await db.appSettings.create({
+    data: {
+      id: "singleton",
+      companyName: INTEGRATION_SETTINGS_MARKER,
+      taxRateF1Percent: 20,
+      taxRateF2Percent: 5,
+      taxRateF3Percent: 0,
+      defaultPerDiemUah: 500,
+      authPasswordHash: ORIGINAL_HASH,
+    },
+  });
+  await db.vehicle.create({
+    data: {
+      id: "veh-a",
+      plateNumber: "AA 1111 AA",
+      brand: "DAF",
+      model: "XF 105",
+      year: 2019,
+      vin: "VF111AAAAAAAAAAAA1",
+      currentOdometerKm: 684040,
+      fuelNormPer100Km: 32,
+    },
+  });
+  await db.driver.create({
+    data: {
+      id: "drv-a",
+      fullName: "Водій Резервний",
+      phone: "+380501111111",
+      salaryScheme: "percent_freight",
+      salaryRate: 12,
+      perDiemRateUah: 500,
+    },
+  });
+  await db.counterparty.create({
+    data: {
+      id: "cnt-a",
+      name: "ТОВ «Резервний замовник»",
+      defaultPaymentForm: "F2",
+      paymentTermsDays: 10,
+    },
+  });
+  await db.trip.create({
+    data: {
+      id: "trp-a",
+      tripNumber: "TR-2026-9001",
+      vehicleId: "veh-a",
+      driverId: "drv-a",
+      counterpartyId: "cnt-a",
+      origin: "Вінниця",
+      destination: "Одеса",
+      startDate: "2026-11-20",
+      tripDays: 2,
+      distanceLoadedKm: 435,
+      cargoDescription: "Пиломатеріали",
+      weightLoadedTons: 22,
+      freightAmount: 42000,
+      paymentForm: "F2",
+      taxRatePercent: 5,
+      status: "completed",
+    },
+  });
+  await db.maintenanceRecord.create({
+    data: {
+      id: "mnt-a",
+      vehicleId: "veh-a",
+      tripId: "trp-a",
+      date: "2026-11-21",
+      serviceType: "repair",
+      description: "Заміна гальмівних колодок",
+      odometerKm: 684500,
+      partsCostUah: 1500,
+      laborCostUah: 350,
+      totalCostUah: 1850,
+      paymentForm: "F3",
+    },
+  });
+  await db.driverPayout.create({
+    data: {
+      id: "pay-a",
+      driverId: "drv-a",
+      tripId: "trp-a",
+      date: "2026-11-22",
+      payoutType: "per_diem",
+      amountUah: 1000,
+      paymentForm: "F3",
+      isPaid: false,
+      comment: "Відрядні: 2 дн x 500 грн",
+    },
+  });
+  await db.financialTransaction.createMany({
+    data: [
+      {
+        id: "fin-freight",
+        date: "2026-11-20",
+        type: "income",
+        category: "freight",
+        amountUah: 42000,
+        paymentForm: "F2",
+        status: "pending",
+        description: "Фрахт по рейсу TR-2026-9001",
+        tripId: "trp-a",
+        vehicleId: "veh-a",
+        driverId: "drv-a",
+        counterpartyId: "cnt-a",
+      },
+      {
+        id: "fin-repair",
+        date: "2026-11-21",
+        type: "expense",
+        category: "repair",
+        amountUah: 1850,
+        paymentForm: "F3",
+        status: "completed",
+        description: "Ремонт: Заміна гальмівних колодок",
+        tripId: "trp-a",
+        vehicleId: "veh-a",
+        maintenanceRecordId: "mnt-a",
+      },
+    ],
+  });
+}
+
+async function exportBackup(): Promise<Record<string, unknown>> {
+  const response = await GET_EXPORT();
+  expect(response.status).toBe(200);
+  return (await response.json()) as Record<string, unknown>;
+}
+
+describe("T13 (інтеграція, ізольована БД): /api/backup — резервні копії", () => {
+  beforeAll(async () => {
+    if (process.env.DATABASE_URL !== INTEGRATION_DATABASE_URL) {
+      throw new Error(
+        `Відмовлено у запуску: DATABASE_URL="${process.env.DATABASE_URL}" не є ізольованою тестовою БД`
+      );
+    }
+  });
+
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  afterAll(async () => {
+    await db.$disconnect();
+  });
+
+  it("AC06: експорт віддає файл з усіма 8 сутностями, шифрує хеш пароля та оновлює lastBackupAt", async () => {
+    const response = await GET_EXPORT();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("application/json");
+    const disposition = response.headers.get("content-disposition") ?? "";
+    expect(disposition).toMatch(
+      /attachment; filename="my-logist-backup-\d{4}-\d{2}-\d{2}\.json"/
+    );
+
+    const payload = (await response.json()) as {
+      version: string;
+      exportedAt: string;
+      entities: Record<string, unknown>;
+    };
+    expect(payload.version).toBe("1.0");
+    expect(typeof payload.exportedAt).toBe("string");
+
+    for (const key of ENTITY_KEYS) {
+      expect(payload.entities, `сутність ${key}`).toHaveProperty(key);
+    }
+
+    const entities = payload.entities as {
+      appSettings: {
+        companyName: string;
+        authPasswordHash: string;
+        authHashEncrypted?: boolean;
+      };
+      vehicles: unknown[];
+      trips: unknown[];
+      financialTransactions: unknown[];
+    };
+    expect(entities.vehicles).toHaveLength(1);
+    expect(entities.trips).toHaveLength(1);
+    expect(entities.financialTransactions).toHaveLength(2);
+    expect(entities.appSettings.companyName).toBe(INTEGRATION_SETTINGS_MARKER);
+
+    expect(entities.appSettings.authHashEncrypted).toBe(true);
+    expect(entities.appSettings.authPasswordHash).not.toBe(ORIGINAL_HASH);
+    expect(decryptAes256Gcm(entities.appSettings.authPasswordHash)).toBe(
+      ORIGINAL_HASH
+    );
+
+    const settings = await db.appSettings.findUniqueOrThrow({
+      where: { id: "singleton" },
+    });
+    expect(settings.lastBackupAt).toBe(payload.exportedAt);
+  });
+
+  it("AC06: відновлення з резервної копії повертає видалені записи та налаштування", async () => {
+    const backup = await exportBackup();
+
+    await db.trip.deleteMany();
+    await db.appSettings.update({
+      where: { id: "singleton" },
+      data: { companyName: "Змінена назва", taxRateF1Percent: 99 },
+    });
+
+    const response = await POST_RESTORE(
+      new Request(RESTORE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(backup),
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      message: "Базу даних успішно відновлено з резервної копії",
+    });
+
+    expect(await db.trip.count()).toBe(1);
+    expect(await db.vehicle.count()).toBe(1);
+    expect(await db.financialTransaction.count()).toBe(2);
+
+    const settings = await db.appSettings.findUniqueOrThrow({
+      where: { id: "singleton" },
+    });
+    expect(settings.companyName).toBe(INTEGRATION_SETTINGS_MARKER);
+    expect(settings.taxRateF1Percent).toBe(20);
+    expect(settings.authPasswordHash).toBe(ORIGINAL_HASH);
+  });
+
+  it("AC06: файл із некоректним форматом відхиляється (400)", async () => {
+    const response = await POST_RESTORE(
+      new Request(RESTORE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ foo: "bar" }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "Файл резервної копії має некоректний формат",
+    });
+  });
+});
