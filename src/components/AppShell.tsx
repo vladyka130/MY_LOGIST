@@ -32,7 +32,7 @@ const NAV_LINKS = [
     activePrefix: "/expenses",
   },
   {
-    href: "/?tab=finance",
+    href: "/finance",
     label: "Фінанси",
     Icon: Coins,
     activePrefix: "/finance",

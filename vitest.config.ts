@@ -10,6 +10,9 @@ export default defineConfig({
   },
   resolve: { alias },
   test: {
+    // Інтеграційні тести спільно використовують одну ізольовану БД —
+    // файли мають виконуватися послідовно, без паралельних resetDatabase()
+    fileParallelism: false,
     projects: [
       {
         extends: true,

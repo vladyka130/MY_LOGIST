@@ -531,6 +531,168 @@ export const tripMarkPaidSchema = z.object({
 
 export type TripMarkPaidInput = z.infer<typeof tripMarkPaidSchema>;
 
+// ==========================================
+// T11. Модуль «Фінанси»: позарейсові операції та фільтри журналу
+// ==========================================
+
+export const transactionStatusSchema = z.enum(["pending", "completed"]);
+
+const financeTransactionDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату операції (РРРР-ММ-ДД)");
+
+const financeMoney = (label: string) =>
+  z.coerce
+    .number({ invalid_type_error: `Сума ${label} має бути числом` })
+    .positive(`Сума ${label} має бути більшою за 0`)
+    .max(100_000_000, "Сума операції занадто велика");
+
+const financeOptionalRef = z
+  .string()
+  .trim()
+  .max(40, "Ідентифікатор занадто довгий")
+  .optional()
+  .nullable();
+
+const financeDescription = z
+  .string()
+  .trim()
+  .max(300, "Опис операції занадто довгий")
+  .optional()
+  .nullable();
+
+const financeFuelLiters = z.coerce
+  .number({ invalid_type_error: "Кількість літрів має бути числом" })
+  .positive("Кількість літрів має бути більшою за 0")
+  .optional()
+  .nullable();
+
+const financeFuelStation = z
+  .string()
+  .trim()
+  .max(60, "Назва АЗС занадто довга")
+  .optional()
+  .nullable();
+
+/**
+ * Позарейсова фінансова операція: дохід («Інші надходження») або витрата
+ * (ПММ, стоянка, проїзд, інше). Категорії фрахту, ремонтів і виплат водіям
+ * створюються лише системою (рейси, ТО, нарахування) — дублювання заборонено.
+ */
+export const financeTransactionCreateSchema = z
+  .discriminatedUnion("type", [
+    z.object({
+      type: z.literal("income"),
+      category: z.literal("other"),
+      date: financeTransactionDate,
+      amountUah: financeMoney("доходу"),
+      paymentForm: paymentFormSchema,
+      description: z
+        .string()
+        .trim()
+        .min(3, "Опишіть призначення доходу")
+        .max(300, "Опис операції занадто довгий"),
+      vehicleId: financeOptionalRef,
+      driverId: financeOptionalRef,
+      counterpartyId: financeOptionalRef,
+    }),
+    z.object({
+      type: z.literal("expense"),
+      category: z.enum(["fuel", "parking", "toll", "other"]),
+      date: financeTransactionDate,
+      amountUah: financeMoney("витрати"),
+      paymentForm: paymentFormSchema,
+      description: financeDescription,
+      vehicleId: financeOptionalRef,
+      driverId: financeOptionalRef,
+      counterpartyId: financeOptionalRef,
+      fuelLiters: financeFuelLiters,
+      fuelStationName: financeFuelStation,
+    }),
+  ])
+  .superRefine((data, ctx) => {
+    if (data.type !== "expense") return;
+    const liters = data.fuelLiters ?? null;
+    const station = (data.fuelStationName ?? "").trim() || null;
+    const description = (data.description ?? "").trim();
+    if (data.category !== "fuel") {
+      if (liters !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fuelLiters"],
+          message: "Літри вказуються лише для витрати «Пальне»",
+        });
+      }
+      if (station !== null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["fuelStationName"],
+          message: "АЗС вказується лише для витрати «Пальне»",
+        });
+      }
+      if (description.length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["description"],
+          message: "Опишіть витрату",
+        });
+      }
+    }
+  });
+
+export type FinanceTransactionCreateInput = z.infer<
+  typeof financeTransactionCreateSchema
+>;
+
+export const financeTransactionUpdateSchema = z.object({
+  date: financeTransactionDate.optional(),
+  amountUah: financeMoney("операції").optional(),
+  paymentForm: paymentFormSchema.optional(),
+  category: z.enum(["fuel", "parking", "toll", "other"]).optional(),
+  description: financeDescription,
+  vehicleId: financeOptionalRef,
+  driverId: financeOptionalRef,
+  counterpartyId: financeOptionalRef,
+  fuelLiters: financeFuelLiters,
+  fuelStationName: financeFuelStation,
+});
+
+export type FinanceTransactionUpdateInput = z.infer<
+  typeof financeTransactionUpdateSchema
+>;
+
+export const financeListQuerySchema = z.object({
+  dateFrom: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Некоректна дата початку періоду")
+    .optional(),
+  dateTo: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Некоректна дата кінця періоду")
+    .optional(),
+  type: z.enum(["income", "expense"]).optional(),
+  category: z
+    .enum([
+      "freight",
+      "fuel",
+      "salary",
+      "per_diem",
+      "bonus",
+      "repair",
+      "parking",
+      "toll",
+      "other",
+    ])
+    .optional(),
+  paymentForm: paymentFormSchema.optional(),
+  vehicleId: z.string().optional(),
+  driverId: z.string().optional(),
+  counterpartyId: z.string().optional(),
+  status: transactionStatusSchema.optional(),
+});
+
+export type FinanceListQuery = z.infer<typeof financeListQuerySchema>;
+
 export const tripListQuerySchema = z.object({
   dateFrom: z
     .string()
