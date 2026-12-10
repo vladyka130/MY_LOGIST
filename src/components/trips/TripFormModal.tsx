@@ -80,6 +80,8 @@ const CURRENCY_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: "USD", label: "долар (USD)" },
 ];
 
+const QUICK_CREATE_COUNTERPARTY_VALUE = "__new_counterparty__";
+
 interface ExpenseLineState {
   key: string;
   id?: string;
@@ -434,13 +436,18 @@ export function TripFormModal({
     [localOptions.drivers, editing?.driverId],
   );
   const counterpartyOptions = useMemo(
-    () =>
-      localOptions.counterparties
+    () => [
+      {
+        value: QUICK_CREATE_COUNTERPARTY_VALUE,
+        label: "+ Новий замовник…",
+      },
+      ...localOptions.counterparties
         .filter((c) => !c.isArchived || c.id === editing?.counterpartyId)
         .map((c) => ({
           value: c.id,
           label: `${c.name} (відстрочка ${c.paymentTermsDays} дн., типово ${paymentFormLabel(c.defaultPaymentForm)})`,
         })),
+    ],
     [localOptions.counterparties, editing?.counterpartyId],
   );
 
@@ -777,6 +784,11 @@ export function TripFormModal({
                   options={counterpartyOptions}
                   value={form.counterpartyId}
                   onChange={(e) => {
+                    if (e.target.value === QUICK_CREATE_COUNTERPARTY_VALUE) {
+                      e.target.value = form.counterpartyId;
+                      setQuickCreate("counterparty");
+                      return;
+                    }
                     const counterpartyId = e.target.value;
                     setForm((prev) => {
                       const next = { ...prev, counterpartyId };
