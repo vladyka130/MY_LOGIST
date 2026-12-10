@@ -1,7 +1,12 @@
 import type { Prisma, Trip } from "@prisma/client";
 import type { PaymentForm, SalaryScheme } from "@/types/models";
 import type {
+  TripDetail,
+  TripDetailExpenseCategory,
+  TripDetailPayout,
+  TripDetailResponse,
   TripExpenseCategory,
+  TripFinanceBreakdown,
   TripListItem,
   TripListSummary,
   TripOptions,
@@ -9,6 +14,7 @@ import type {
 } from "@/types/trips";
 import {
   calculateTripFinance,
+  calculateTripTaxAmount,
   calculateWeightDiff,
   computeNextTripNumber,
   roundMoney,
@@ -17,7 +23,13 @@ import {
 } from "./calculations";
 import { addDaysToIsoDate, isoDateTodayUtc } from "./dates";
 import { formatNumberSpaces, isoToUaDate } from "./formatters";
-import type { TripExpenseInput, TripInput, TripListQuery } from "./validators";
+import type {
+  TripExpenseCreateInput,
+  TripExpenseInput,
+  TripInput,
+  TripListQuery,
+  TripMarkPaidInput,
+} from "./validators";
 import { tripExpenseCategorySchema } from "./validators";
 
 export class TripDomainError extends Error {
@@ -958,4 +970,389 @@ export async function listTrips(
     options,
     today,
   };
+}
+
+interface TripFinanceSources {
+  freightAmount: number;
+  exchangeRate: number;
+  taxRatePercent: number;
+  weightLoadedTons: number;
+  weightUnloadedTons: number | null;
+}
+
+/**
+ * Розшифровка фінансів рейса за фактичними записами: витрати в дорозі = усі
+ * видаткові транзакції (включно з ремонтами в дорозі), ЗП та добові — з нарахувань
+ * водієві. Транзакції виплачених нарахувань (driverPayoutId) не дублюються.
+ */
+function summarizeTripFinance(
+  trip: TripFinanceSources,
+  transactions: ReadonlyArray<{
+    type: string;
+    driverPayoutId: string | null;
+    amountUah: number;
+  }>,
+  payouts: ReadonlyArray<{ payoutType: string; amountUah: number }>
+): TripFinanceBreakdown {
+  const freightAmountUah = roundMoney(trip.freightAmount * trip.exchangeRate);
+  const taxAmountUah = calculateTripTaxAmount(
+    freightAmountUah,
+    trip.taxRatePercent
+  );
+  const roadExpensesUah = roundMoney(
+    transactions
+      .filter((t) => t.type === "expense" && t.driverPayoutId === null)
+      .reduce((sum, t) => sum + t.amountUah, 0)
+  );
+  const payoutSum = (payoutType: string) =>
+    roundMoney(
+      payouts
+        .filter((p) => p.payoutType === payoutType)
+        .reduce((sum, p) => sum + p.amountUah, 0)
+    );
+  const driverSalaryUah = payoutSum("salary");
+  const perDiemUah = payoutSum("per_diem");
+  const totalExpensesUah = roundMoney(
+    roadExpensesUah + driverSalaryUah + perDiemUah
+  );
+  const netProfitUah = roundMoney(
+    freightAmountUah - taxAmountUah - totalExpensesUah
+  );
+  const { weightDiffPercent } = calculateWeightDiff(
+    trip.weightLoadedTons,
+    trip.weightUnloadedTons
+  );
+  return {
+    freightAmountUah,
+    taxRatePercent: trip.taxRatePercent,
+    taxAmountUah,
+    roadExpensesUah,
+    driverSalaryUah,
+    perDiemUah,
+    totalExpensesUah,
+    netProfitUah,
+    weightDiffPercent,
+  };
+}
+
+/**
+ * Перераховує totalExpensesUah та netProfitUah рейса за фактичними
+ * транзакціями й нарахуваннями (після додавання витрати чи ремонту в дорозі).
+ */
+export async function recalculateTripFinance(
+  db: Prisma.TransactionClient,
+  tripId: string
+): Promise<Trip> {
+  const trip = await db.trip.findUnique({ where: { id: tripId } });
+  if (!trip) {
+    throw new TripDomainError(404, "Рейс не знайдено");
+  }
+  const [transactions, payouts] = await Promise.all([
+    db.financialTransaction.findMany({ where: { tripId } }),
+    db.driverPayout.findMany({ where: { tripId } }),
+  ]);
+  const finance = summarizeTripFinance(trip, transactions, payouts);
+  return db.trip.update({
+    where: { id: tripId },
+    data: {
+      totalExpensesUah: finance.totalExpensesUah,
+      netProfitUah: finance.netProfitUah,
+    },
+  });
+}
+
+/** Повна картка аудиту рейса: витрати, нарахування, ремонти, розшифровка прибутку. */
+export async function getTripDetail(
+  db: Prisma.TransactionClient,
+  tripId: string
+): Promise<TripDetailResponse> {
+  const row = await db.trip.findUnique({
+    where: { id: tripId },
+    include: {
+      vehicle: {
+        select: { id: true, plateNumber: true, brand: true, model: true },
+      },
+      driver: {
+        select: {
+          id: true,
+          fullName: true,
+          salaryScheme: true,
+          salaryRate: true,
+          perDiemRateUah: true,
+        },
+      },
+      counterparty: { select: { id: true, name: true } },
+      financialTransactions: {
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      },
+      driverPayouts: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+      maintenanceRecords: { orderBy: [{ date: "asc" }, { createdAt: "asc" }] },
+    },
+  });
+  if (!row) {
+    throw new TripDomainError(404, "Рейс не знайдено");
+  }
+
+  const {
+    vehicle,
+    driver,
+    counterparty,
+    financialTransactions,
+    driverPayouts,
+    maintenanceRecords,
+    ...trip
+  } = row;
+
+  return {
+    trip: {
+      ...trip,
+      cargoType: trip.cargoType as TripDetail["cargoType"],
+      currency: trip.currency as TripDetail["currency"],
+      paymentForm: trip.paymentForm as TripDetail["paymentForm"],
+      status: trip.status as TripDetail["status"],
+      paymentStatus: trip.paymentStatus as TripDetail["paymentStatus"],
+      vehicle,
+      driver: driver
+        ? { ...driver, salaryScheme: driver.salaryScheme as SalaryScheme }
+        : null,
+      counterparty,
+      expenses: financialTransactions
+        .filter((t) => t.type === "expense")
+        .map((t) => ({
+          id: t.id,
+          date: t.date,
+          category: t.category as TripDetailExpenseCategory,
+          amountUah: t.amountUah,
+          paymentForm: t.paymentForm as PaymentForm,
+          description: t.description,
+          fuelLiters: t.fuelLiters,
+          fuelPricePerLiter: t.fuelPricePerLiter,
+          fuelStationName: t.fuelStationName,
+          maintenanceRecordId: t.maintenanceRecordId,
+        })),
+      payouts: driverPayouts
+        .filter((p) => p.payoutType === "salary" || p.payoutType === "per_diem")
+        .map((p) => ({
+          id: p.id,
+          date: p.date,
+          payoutType: p.payoutType as TripDetailPayout["payoutType"],
+          amountUah: p.amountUah,
+          isPaid: p.isPaid,
+          comment: p.comment,
+        })),
+      maintenanceRecords: maintenanceRecords.map((m) => ({
+        id: m.id,
+        date: m.date,
+        serviceType: m.serviceType,
+        description: m.description,
+        serviceStationName: m.serviceStationName,
+        odometerKm: m.odometerKm,
+        partsCostUah: m.partsCostUah,
+        laborCostUah: m.laborCostUah,
+        totalCostUah: m.totalCostUah,
+        paymentForm: m.paymentForm as PaymentForm,
+      })),
+      finance: summarizeTripFinance(trip, financialTransactions, driverPayouts),
+      salaryPaid: driverPayouts.some(
+        (p) => p.payoutType === "salary" && p.isPaid
+      ),
+      perDiemPaid: driverPayouts.some(
+        (p) => p.payoutType === "per_diem" && p.isPaid
+      ),
+    },
+    options: await loadTripOptions(db),
+    today: isoDateTodayUtc(),
+  };
+}
+
+/**
+ * Додає витрату до рейса. Ремонт у дорозі автоматично створює MaintenanceRecord
+ * (із поділом на запчастини/роботи), після чого маржа рейса перераховується.
+ */
+export async function addTripExpense(
+  db: Prisma.TransactionClient,
+  tripId: string,
+  input: TripExpenseCreateInput
+): Promise<Trip> {
+  const trip = await db.trip.findUnique({ where: { id: tripId } });
+  if (!trip) {
+    throw new TripDomainError(404, "Рейс не знайдено");
+  }
+
+  if (input.category === "repair") {
+    const partsCostUah = roundMoney(input.partsCostUah ?? 0);
+    const laborCostUah = roundMoney(input.laborCostUah ?? 0);
+    const totalCostUah = roundMoney(partsCostUah + laborCostUah);
+    const vehicle = await db.vehicle.findUnique({
+      where: { id: trip.vehicleId },
+      select: { currentOdometerKm: true },
+    });
+    const record = await db.maintenanceRecord.create({
+      data: {
+        vehicleId: trip.vehicleId,
+        tripId,
+        date: input.date,
+        serviceType: "repair",
+        description: input.description,
+        serviceStationName: input.serviceStationName,
+        odometerKm: input.odometerKm ?? vehicle?.currentOdometerKm ?? 0,
+        partsCostUah,
+        laborCostUah,
+        totalCostUah,
+        paymentForm: input.paymentForm,
+      },
+    });
+    await db.financialTransaction.create({
+      data: {
+        date: input.date,
+        type: "expense",
+        category: "repair",
+        amountUah: totalCostUah,
+        paymentForm: input.paymentForm,
+        status: "completed",
+        description: `${input.description}, рейс ${trip.tripNumber}`,
+        tripId,
+        vehicleId: trip.vehicleId,
+        driverId: trip.driverId,
+        maintenanceRecordId: record.id,
+      },
+    });
+  } else {
+    const parts = [EXPENSE_CATEGORY_LABELS[input.category]];
+    if ("description" in input && input.description) {
+      parts.push(input.description);
+    }
+    const isFuel = input.category === "fuel";
+    if (isFuel) {
+      if (input.fuelStationName) parts.push(input.fuelStationName);
+      if (input.fuelLiters !== null && input.fuelLiters !== undefined) {
+        parts.push(`${formatDecimal(input.fuelLiters)} л`);
+      }
+    }
+    parts.push(`рейс ${trip.tripNumber}`);
+    await db.financialTransaction.create({
+      data: {
+        date: input.date,
+        type: "expense",
+        category: input.category,
+        amountUah: roundMoney(input.amountUah),
+        paymentForm: input.paymentForm,
+        status: "completed",
+        description: parts.join(", "),
+        tripId,
+        vehicleId: trip.vehicleId,
+        driverId: trip.driverId,
+        fuelLiters: isFuel ? (input.fuelLiters ?? null) : null,
+        fuelPricePerLiter:
+          isFuel && input.fuelLiters !== null && input.fuelLiters !== undefined
+            ? roundMoney(input.amountUah / input.fuelLiters)
+            : null,
+        fuelStationName: isFuel ? (input.fuelStationName ?? null) : null,
+      },
+    });
+  }
+
+  return recalculateTripFinance(db, tripId);
+}
+
+/**
+ * Підтвердження оплати фрахту: paymentStatus 'pending' → 'paid' та
+ * FinancialTransaction фрахту 'pending' → 'completed'. Повторний виклик ідемпотентний.
+ */
+export async function markTripPaid(
+  db: Prisma.TransactionClient,
+  tripId: string,
+  input: TripMarkPaidInput
+): Promise<Trip> {
+  const trip = await db.trip.findUnique({
+    where: { id: tripId },
+    include: {
+      financialTransactions: {
+        where: { type: "income", category: "freight" },
+      },
+    },
+  });
+  if (!trip) {
+    throw new TripDomainError(404, "Рейс не знайдено");
+  }
+  if (trip.paymentStatus === "paid") {
+    return trip;
+  }
+
+  const income = trip.financialTransactions[0] ?? null;
+  if (income) {
+    await db.financialTransaction.update({
+      where: { id: income.id },
+      data: {
+        status: "completed",
+        description: incomeDescription(
+          trip.tripNumber,
+          `${trip.origin} → ${trip.destination}`,
+          true,
+          trip.paymentDueDate
+        ),
+      },
+    });
+  }
+  return db.trip.update({
+    where: { id: tripId },
+    data: { paymentStatus: "paid", paidAt: input.paidAt },
+  });
+}
+
+/**
+ * Видаляє рейс (лише неоплачений): транзакція фрахту, витрати форми та
+ * невиплачені нарахування видаляються; ремонти в дорозі й виплачені нарахування
+ * зберігаються (tripId стає null); пробіг завершеного рейса відкочується з ТЗ.
+ */
+export async function deleteTrip(
+  db: Prisma.TransactionClient,
+  tripId: string
+): Promise<void> {
+  const trip = await db.trip.findUnique({
+    where: { id: tripId },
+    include: { financialTransactions: true, driverPayouts: true },
+  });
+  if (!trip) {
+    throw new TripDomainError(404, "Рейс не знайдено");
+  }
+  if (trip.paymentStatus === "paid") {
+    throw new TripDomainError(
+      409,
+      "Оплачений рейс не можна видалити: фрахт уже зафіксовано у «Фінансах»."
+    );
+  }
+
+  const removableTransactionIds = trip.financialTransactions
+    .filter(
+      (t) =>
+        isManagedExpense(t) || (t.type === "income" && t.category === "freight")
+    )
+    .map((t) => t.id);
+  const unpaidPayoutIds = trip.driverPayouts
+    .filter((p) => !p.isPaid)
+    .map((p) => p.id);
+
+  if (removableTransactionIds.length > 0) {
+    await db.financialTransaction.deleteMany({
+      where: { id: { in: removableTransactionIds } },
+    });
+  }
+  if (unpaidPayoutIds.length > 0) {
+    await db.driverPayout.deleteMany({
+      where: { id: { in: unpaidPayoutIds } },
+    });
+  }
+  await db.trip.delete({ where: { id: tripId } });
+
+  if (trip.status === "completed") {
+    await db.vehicle.update({
+      where: { id: trip.vehicleId },
+      data: {
+        currentOdometerKm: {
+          decrement: trip.distanceLoadedKm + trip.distanceEmptyKm,
+        },
+      },
+    });
+  }
 }

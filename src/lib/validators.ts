@@ -450,6 +450,87 @@ export const tripInputSchema = z
 export type TripInput = z.infer<typeof tripInputSchema>;
 export type TripExpenseInput = z.infer<typeof tripExpenseInputSchema>;
 
+const tripExpenseDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату витрати (РРРР-ММ-ДД)");
+
+const positiveMoney = (message: string) =>
+  z.coerce
+    .number({ invalid_type_error: message })
+    .positive(message)
+    .max(10_000_000, "Сума витрати занадто велика");
+
+const nonNegativeMoney = (message: string) =>
+  z.coerce
+    .number({ invalid_type_error: message })
+    .min(0, message)
+    .max(10_000_000, "Сума занадто велика");
+
+/** Додавання витрати до існуючого рейса: ПММ, стоянка, проїзд, інше або ремонт у дорозі. */
+export const tripExpenseCreateSchema = z
+  .discriminatedUnion("category", [
+    z.object({
+      date: tripExpenseDate,
+      category: z.literal("fuel"),
+      amountUah: positiveMoney("Сума витрати має бути більшою за 0"),
+      paymentForm: paymentFormSchema,
+      fuelLiters: z.coerce
+        .number({ invalid_type_error: "Кількість літрів має бути числом" })
+        .positive("Кількість літрів має бути більшою за 0")
+        .optional()
+        .nullable(),
+      fuelStationName: optionalText(60, "Назва АЗС занадто довга"),
+    }),
+    z.object({
+      date: tripExpenseDate,
+      category: z.enum(["parking", "toll", "other"]),
+      amountUah: positiveMoney("Сума витрати має бути більшою за 0"),
+      paymentForm: paymentFormSchema,
+      description: optionalText(300, "Опис витрати занадто довгий"),
+    }),
+    z.object({
+      date: tripExpenseDate,
+      category: z.literal("repair"),
+      paymentForm: paymentFormSchema,
+      description: z
+        .string()
+        .trim()
+        .min(3, "Опишіть поломку або виконані роботи")
+        .max(300, "Опис ремонту занадто довгий"),
+      serviceStationName: optionalText(120, "Назва СТО занадто довга"),
+      odometerKm: z.coerce
+        .number({ invalid_type_error: "Пробіг має бути числом" })
+        .int("Пробіг має бути цілим числом")
+        .min(0, "Пробіг не може бути від’ємним")
+        .optional()
+        .nullable(),
+      partsCostUah: nonNegativeMoney("Вартість запчастин не може бути від’ємною"),
+      laborCostUah: nonNegativeMoney("Вартість робіт не може бути від’ємною"),
+    }),
+  ])
+  .superRefine((data, ctx) => {
+    if (
+      data.category === "repair" &&
+      (data.partsCostUah ?? 0) + (data.laborCostUah ?? 0) <= 0
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["partsCostUah"],
+        message: "Вкажіть вартість запчастин або робіт",
+      });
+    }
+  });
+
+export type TripExpenseCreateInput = z.infer<typeof tripExpenseCreateSchema>;
+
+export const tripMarkPaidSchema = z.object({
+  paidAt: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату оплати (РРРР-ММ-ДД)"),
+});
+
+export type TripMarkPaidInput = z.infer<typeof tripMarkPaidSchema>;
+
 export const tripListQuerySchema = z.object({
   dateFrom: z
     .string()

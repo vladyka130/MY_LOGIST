@@ -528,9 +528,12 @@ export default function TripsPage() {
                       className="border-t border-[#DFD8CC] align-top"
                     >
                       <td className="px-3 py-3">
-                        <div className="font-semibold text-[#262522] tabular-nums whitespace-nowrap">
+                        <Link
+                          href={`/trips/${trip.id}`}
+                          className="font-semibold text-[#262522] tabular-nums whitespace-nowrap underline-offset-2 hover:underline"
+                        >
                           {trip.tripNumber}
-                        </div>
+                        </Link>
                         <div className="text-xs text-[#7A7469] tabular-nums mt-0.5">
                           {isoToUaDate(trip.startDate)}
                           {trip.endDate

@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { PATCH } from "@/app/api/trips/[id]/route";
+import { DELETE, GET as GET_TRIP, PATCH } from "@/app/api/trips/[id]/route";
+import { POST as POST_EXPENSE } from "@/app/api/trips/[id]/expenses/route";
+import { POST as POST_MARK_PAID } from "@/app/api/trips/[id]/mark-paid/route";
 import { GET, POST } from "@/app/api/trips/route";
 import type { TripInput } from "@/lib/validators";
 import {
@@ -931,5 +933,294 @@ describe("T08 (інтеграція, ізольована БД): /api/trips", ()
         "Кілометраж має бути більшим за 0"
       );
     });
+  });
+});
+
+describe("T10 (інтеграція, ізольована БД): картка аудиту рейса /api/trips/[id]", () => {
+  beforeAll(async () => {
+    if (process.env.DATABASE_URL !== INTEGRATION_DATABASE_URL) {
+      throw new Error(
+        `Відмовлено у запуску: DATABASE_URL="${process.env.DATABASE_URL}" не є ізольованою тестовою БД`
+      );
+    }
+  });
+
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
+  afterAll(async () => {
+    await db.$disconnect();
+  });
+
+  function getTripDetail(id: string) {
+    return GET_TRIP(new Request(`${BASE_URL}/${id}`), {
+      params: Promise.resolve({ id }),
+    });
+  }
+
+  function deleteTripRequest(id: string) {
+    return DELETE(new Request(`${BASE_URL}/${id}`), {
+      params: Promise.resolve({ id }),
+    });
+  }
+
+  function postTripExpense(id: string, payload: unknown) {
+    return POST_EXPENSE(
+      new Request(`${BASE_URL}/${id}/expenses`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      { params: Promise.resolve({ id }) }
+    );
+  }
+
+  function markTripPaidRequest(id: string, payload: unknown) {
+    return POST_MARK_PAID(
+      new Request(`${BASE_URL}/${id}/mark-paid`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+      { params: Promise.resolve({ id }) }
+    );
+  }
+
+  it("AC08: ремонт у дорозі створює MaintenanceRecord і перераховує маржу рейса", async () => {
+    const trip = await createAc02Trip();
+    const before = (await (await getTripDetail(trip.id)).json()).trip;
+    expect(before.finance).toMatchObject({
+      freightAmountUah: 42000,
+      taxAmountUah: 2100,
+      roadExpensesUah: 11270,
+      driverSalaryUah: 5040,
+      perDiemUah: 1500,
+      totalExpensesUah: 17810,
+      netProfitUah: 22090,
+    });
+    expect(before.vehicle).toMatchObject({ id: "veh-a", plateNumber: "AA 1111 AA" });
+    expect(before.driver).toMatchObject({ id: "drv-pct", fullName: "Водій Відсотковий" });
+    expect(before.counterparty).toMatchObject({ id: "cnt-ten" });
+    expect(before.payouts).toHaveLength(2);
+
+    const response = await postTripExpense(trip.id, {
+      date: "2026-11-27",
+      category: "repair",
+      description: "Заміна гальмівних колодок",
+      serviceStationName: "СТО «Дорожник»",
+      partsCostUah: 650,
+      laborCostUah: 1200,
+      paymentForm: "F3",
+    });
+
+    expect(response.status).toBe(201);
+    const { trip: updated } = await response.json();
+    expect(updated.totalExpensesUah).toBe(17810 + 1850);
+    expect(updated.netProfitUah).toBe(22090 - 1850);
+
+    const record = await db.maintenanceRecord.findFirstOrThrow({
+      where: { tripId: trip.id },
+    });
+    expect(record).toMatchObject({
+      vehicleId: "veh-a",
+      serviceType: "repair",
+      description: "Заміна гальмівних колодок",
+      serviceStationName: "СТО «Дорожник»",
+      partsCostUah: 650,
+      laborCostUah: 1200,
+      totalCostUah: 1850,
+      paymentForm: "F3",
+    });
+    const transaction = await db.financialTransaction.findFirstOrThrow({
+      where: { maintenanceRecordId: record.id },
+    });
+    expect(transaction).toMatchObject({
+      tripId: trip.id,
+      type: "expense",
+      category: "repair",
+      amountUah: 1850,
+      status: "completed",
+      paymentForm: "F3",
+    });
+
+    const detail = (await (await getTripDetail(trip.id)).json()).trip;
+    expect(
+      detail.expenses.some((e: { category: string; amountUah: number }) =>
+        e.category === "repair" && e.amountUah === 1850
+      )
+    ).toBe(true);
+    expect(detail.finance.roadExpensesUah).toBe(11270 + 1850);
+    expect(detail.maintenanceRecords).toHaveLength(1);
+  });
+
+  it("AC08: додає пальне з літрами й АЗС та стоянку з перерахунком фінансів", async () => {
+    const trip = await createAc02Trip();
+
+    const fuel = await postTripExpense(trip.id, {
+      date: "2026-11-27",
+      category: "fuel",
+      amountUah: 3000,
+      fuelLiters: 55,
+      fuelStationName: "OKKO",
+      paymentForm: "F1",
+    });
+    expect(fuel.status).toBe(201);
+
+    const parking = await postTripExpense(trip.id, {
+      date: "2026-11-28",
+      category: "parking",
+      amountUah: 250,
+      paymentForm: "F3",
+      description: "Нічна стоянка біля митниці",
+    });
+    expect(parking.status).toBe(201);
+
+    const { trip: updated } = await parking.json();
+    expect(updated.totalExpensesUah).toBe(17810 + 3000 + 250);
+    expect(updated.netProfitUah).toBe(22090 - 3250);
+
+    const fuelTransaction = await db.financialTransaction.findFirstOrThrow({
+      where: { tripId: trip.id, category: "fuel", amountUah: 3000 },
+    });
+    expect(fuelTransaction).toMatchObject({
+      fuelLiters: 55,
+      fuelPricePerLiter: 54.55,
+      fuelStationName: "OKKO",
+    });
+    const parkingTransaction = await db.financialTransaction.findFirstOrThrow({
+      where: { tripId: trip.id, category: "parking" },
+    });
+    expect(parkingTransaction.description).toBe(
+      `Стоянка, Нічна стоянка біля митниці, рейс ${updated.tripNumber}`
+    );
+  });
+
+  it("повертає 400 і нічого не записує для невалідних витрат", async () => {
+    const trip = await createAc02Trip();
+
+    const zeroRepair = await postTripExpense(trip.id, {
+      date: "2026-11-27",
+      category: "repair",
+      description: "Дрібний ремонт",
+      partsCostUah: 0,
+      laborCostUah: 0,
+      paymentForm: "F3",
+    });
+    expect(zeroRepair.status).toBe(400);
+    expect((await zeroRepair.json()).fieldErrors.partsCostUah).toBe(
+      "Вкажіть вартість запчастин або робіт"
+    );
+
+    const badDate = await postTripExpense(trip.id, {
+      date: "27-11-2026",
+      category: "parking",
+      amountUah: 100,
+      paymentForm: "F3",
+    });
+    expect(badDate.status).toBe(400);
+    expect((await badDate.json()).fieldErrors.date).toBeTruthy();
+
+    const negativeAmount = await postTripExpense(trip.id, {
+      date: "2026-11-27",
+      category: "toll",
+      amountUah: -5,
+      paymentForm: "F3",
+    });
+    expect(negativeAmount.status).toBe(400);
+
+    // лише транзакція фрахту + пальне з AC02 — витрат не додано
+    expect(
+      await db.financialTransaction.count({
+        where: { tripId: trip.id, category: { not: "freight" } },
+      })
+    ).toBe(1);
+    expect(await db.maintenanceRecord.count()).toBe(0);
+  });
+
+  it("AC09: mark-paid переводить фрахт у completed і оновлює статус оплати", async () => {
+    const trip = await createAc02Trip();
+
+    const response = await markTripPaidRequest(trip.id, { paidAt: "2026-12-05" });
+    expect(response.status).toBe(200);
+    const { trip: updated } = await response.json();
+    expect(updated).toMatchObject({
+      paymentStatus: "paid",
+      paidAt: "2026-12-05",
+    });
+
+    const income = await db.financialTransaction.findFirstOrThrow({
+      where: { tripId: trip.id, type: "income" },
+    });
+    expect(income).toMatchObject({
+      category: "freight",
+      status: "completed",
+      amountUah: 42000,
+    });
+    expect(income.description).toBe(
+      "Фрахт по рейсу TR-2026-0001 (Вінниця → Дніпро), оплачено"
+    );
+
+    // ідемпотентність: повторний виклик не змінює дату оплати
+    const retry = await markTripPaidRequest(trip.id, { paidAt: "2026-12-06" });
+    expect(retry.status).toBe(200);
+    expect((await retry.json()).trip.paidAt).toBe("2026-12-05");
+  });
+
+  it("повертає 404 для неіснуючого рейса і 400 для невалідної дати оплати", async () => {
+    expect((await getTripDetail("trip-missing")).status).toBe(404);
+    expect((await (await getTripDetail("trip-missing")).json()).error).toBe(
+      "Рейс не знайдено"
+    );
+
+    const trip = await createAc02Trip();
+    const bad = await markTripPaidRequest(trip.id, { paidAt: "05.12.2026" });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).fieldErrors.paidAt).toBeTruthy();
+    expect((await db.trip.findUniqueOrThrow({ where: { id: trip.id } })).paymentStatus).toBe(
+      "pending"
+    );
+  });
+
+  it("видаляє рейс: транзакції форми, нарахування та пробіг відкочуються, ремонт лишається", async () => {
+    const trip = await createAc02Trip();
+    await postTripExpense(trip.id, {
+      date: "2026-11-27",
+      category: "repair",
+      description: "Ремонт у дорозі",
+      partsCostUah: 1850,
+      laborCostUah: 0,
+      paymentForm: "F3",
+    });
+    expect(await vehicleOdometer("veh-a")).toBe(684520);
+
+    const response = await deleteTripRequest(trip.id);
+    expect(response.status).toBe(200);
+
+    expect(await db.trip.count({ where: { id: trip.id } })).toBe(0);
+    // фрахт і витрати форми видалені; ремонтна транзакція лишається без рейса
+    expect(await db.financialTransaction.count({ where: { tripId: trip.id } })).toBe(0);
+    expect(await db.financialTransaction.count({ where: { category: "repair" } })).toBe(1);
+    expect(
+      (await db.financialTransaction.findFirstOrThrow({ where: { category: "repair" } }))
+        .tripId
+    ).toBeNull();
+    // MaintenanceRecord лишається у картці ТЗ, але без прив'язки до видаленого рейса
+    expect(await db.maintenanceRecord.count()).toBe(1);
+    expect(await db.maintenanceRecord.count({ where: { tripId: trip.id } })).toBe(0);
+    expect(await db.driverPayout.count({ where: { tripId: trip.id } })).toBe(0);
+    expect(await vehicleOdometer("veh-a")).toBe(684040);
+  });
+
+  it("не видаляє оплачений рейс (409) і не чіпає базу", async () => {
+    const trip = await createAc02Trip();
+    await markTripPaidRequest(trip.id, { paidAt: "2026-12-05" });
+
+    const before = await countAllRecords();
+    const response = await deleteTripRequest(trip.id);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain("не можна видалити");
+    expect(await countAllRecords()).toEqual(before);
+    expect(await db.trip.count({ where: { id: trip.id } })).toBe(1);
   });
 });
