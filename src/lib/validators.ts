@@ -178,7 +178,6 @@ export const payoutTypeSchema = z.enum([
   "salary",
   "per_diem",
   "bonus",
-  "advance",
   "deduction",
 ]);
 

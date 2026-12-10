@@ -16,7 +16,7 @@ test.describe("T06: Модуль «Водії» (/drivers), баланс ЗП т
     await prisma.$disconnect();
   });
 
-  test("T06 (AC04): Розрахунок балансу водія (16 000 ₴), премія та фіксація виплати у Фінансах", async ({
+  test("T06 (AC04): Розрахунок балансу водія (20 000 ₴), премія та фіксація виплати у Фінансах", async ({
     page,
   }) => {
     const suffix = String(Date.now()).slice(-6);
@@ -56,16 +56,6 @@ test.describe("T06: Модуль «Водії» (/drivers), баланс ЗП т
           isPaid: false,
           comment: "Відрядні",
         },
-        {
-          id: `pay-adv-${suffix}`,
-          driverId: tempDriverId,
-          date: "2026-12-03",
-          payoutType: "advance",
-          amountUah: 4000,
-          paymentForm: "F3",
-          isPaid: true,
-          comment: "Аванс готівкою",
-        },
       ],
     });
 
@@ -74,11 +64,11 @@ test.describe("T06: Модуль «Водії» (/drivers), баланс ЗП т
       await page.goto(`/drivers/${tempDriverId}`);
 
       await expect(page.getByTestId("driver-balance-due")).toHaveText(
-        "14 000 ₴"
+        "18 000 ₴"
       );
 
       await page
-        .getByRole("button", { name: /Премія \/ Виплата \/ Аванс/ })
+        .getByRole("button", { name: /Премія \/ Виплата \/ Утримання/ })
         .click();
       const dialog = page.getByRole("dialog");
       await expect(dialog).toBeVisible();
@@ -91,11 +81,11 @@ test.describe("T06: Модуль «Водії» (/drivers), баланс ЗП т
 
       await expect(dialog).toBeHidden();
       await expect(page.getByTestId("driver-balance-due")).toHaveText(
-        "16 000 ₴"
+        "20 000 ₴"
       );
 
       await page
-        .getByRole("button", { name: /Виплатити залишок \(16 000 ₴\)/ })
+        .getByRole("button", { name: /Виплатити залишок \(20 000 ₴\)/ })
         .click();
       const settleDialog = page.getByRole("dialog");
       await expect(settleDialog).toBeVisible();

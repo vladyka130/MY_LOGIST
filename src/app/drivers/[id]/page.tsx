@@ -158,7 +158,7 @@ export default function DriverDetailPage() {
           payoutType,
           amountUah: Number(amountUah),
           paymentForm,
-          isPaid: payoutType === "advance" ? true : isPaid,
+          isPaid,
           comment: comment || null,
         }),
       });
@@ -221,7 +221,7 @@ export default function DriverDetailPage() {
                   ? "Відпустка"
                   : "Вільний (автоматично)"
             }`
-          : "Деталізація нарахувань, авансів та рейсів"
+          : "Деталізація нарахувань та рейсів"
       }
       headerActions={
         <>
@@ -244,7 +244,7 @@ export default function DriverDetailPage() {
                   setPayoutModalOpen(true);
                 }}
               >
-                Премія / Виплата / Аванс
+                Премія / Виплата / Утримання
               </Button>
               {balance && balance.balanceDueUah > 0 ? (
                 <Button
@@ -294,13 +294,12 @@ export default function DriverDetailPage() {
             </div>
 
             <div className="elev-raised rounded-2xl p-4">
-              <div className="text-xs text-[#5C5850]">Аванси та утримання</div>
+              <div className="text-xs text-[#5C5850]">Утримання</div>
               <div className="text-xl font-bold text-[#8A4233] mt-1 tabular-nums">
-                −{formatPlainUah(balance.advancesUah + balance.deductionsUah)}
+                −{formatPlainUah(balance.deductionsUah)}
               </div>
               <div className="text-xs text-[#7A7469] mt-0.5 tabular-nums">
-                Аванси {formatPlainUah(balance.advancesUah)} • Утримання{" "}
-                {formatPlainUah(balance.deductionsUah)}
+                Зменшують залишок до виплати
               </div>
             </div>
 
@@ -356,7 +355,7 @@ export default function DriverDetailPage() {
               <EmptyState
                 compact
                 title="Нарахувань за обраний період немає"
-                description="Додайте премію, аванс або проведіть рейс для нарахування зарплати."
+                description="Додайте премію або проведіть рейс для нарахування зарплати."
               />
             ) : (
               <div className="overflow-x-auto">
@@ -471,8 +470,8 @@ export default function DriverDetailPage() {
       <Modal
         isOpen={payoutModalOpen}
         onClose={() => setPayoutModalOpen(false)}
-        title="Премія / Виплата / Аванс"
-        subtitle="Додайте нарахування або зафіксуйте виданий водію аванс"
+        title="Премія / Виплата / Утримання"
+        subtitle="Додайте нарахування або зафіксуйте виплату"
         maxWidth="md"
       >
         <form onSubmit={handleAddPayout} className="space-y-4">
@@ -481,13 +480,10 @@ export default function DriverDetailPage() {
               label="Тип операції"
               value={payoutType}
               onChange={(e) => {
-                const next = e.target.value as PayoutType;
-                setPayoutType(next);
-                if (next === "advance") setIsPaid(true);
+                setPayoutType(e.target.value as PayoutType);
               }}
               options={[
                 { value: "bonus", label: "Премія" },
-                { value: "advance", label: "Аванс (видано на руки)" },
                 { value: "salary", label: "Зарплата" },
                 { value: "per_diem", label: "Відрядні" },
                 { value: "deduction", label: "Утримання" },
@@ -534,7 +530,7 @@ export default function DriverDetailPage() {
             error={fieldErrors.comment}
           />
 
-          {payoutType !== "advance" && payoutType !== "deduction" ? (
+          {payoutType !== "deduction" ? (
             <label className="flex items-center gap-2 text-xs font-medium text-[#262522] cursor-pointer">
               <input
                 type="checkbox"

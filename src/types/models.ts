@@ -49,6 +49,7 @@ export type PayoutType =
   | "salary"
   | "per_diem"
   | "bonus"
+  // Історичний тип: нові аванси не створюються, але наявні записи в БД можуть його містити
   | "advance"
   | "deduction";
 

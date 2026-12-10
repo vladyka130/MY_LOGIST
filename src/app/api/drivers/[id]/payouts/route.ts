@@ -14,14 +14,13 @@ function mapPayoutToTransactionCategory(
 ): "salary" | "per_diem" | "bonus" | "other" {
   if (payoutType === "per_diem") return "per_diem";
   if (payoutType === "bonus") return "bonus";
-  if (payoutType === "salary" || payoutType === "advance") return "salary";
+  if (payoutType === "salary") return "salary";
   return "other";
 }
 
 function payoutLabelUk(payoutType: string): string {
   if (payoutType === "per_diem") return "Відрядні";
   if (payoutType === "bonus") return "Премія";
-  if (payoutType === "advance") return "Аванс";
   if (payoutType === "deduction") return "Утримання";
   return "Зарплата";
 }
@@ -54,8 +53,6 @@ export async function POST(request: Request, context: RouteContext) {
     }
 
     const data = parsed.data;
-    const effectiveIsPaid =
-      data.payoutType === "advance" ? true : data.isPaid;
 
     const result = await prisma.$transaction(async (tx) => {
       const payout = await tx.driverPayout.create({
@@ -66,13 +63,13 @@ export async function POST(request: Request, context: RouteContext) {
           payoutType: data.payoutType,
           amountUah: data.amountUah,
           paymentForm: data.paymentForm,
-          isPaid: effectiveIsPaid,
+          isPaid: data.isPaid,
           comment: data.comment,
         },
       });
 
       let transaction = null;
-      if (effectiveIsPaid && data.payoutType !== "deduction") {
+      if (data.isPaid && data.payoutType !== "deduction") {
         transaction = await tx.financialTransaction.create({
           data: {
             date: data.date,
