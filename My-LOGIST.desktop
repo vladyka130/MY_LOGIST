@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=My-LOGIST
+Comment=Запуск вебзастосунку логістичного аудиту одним кліком
+Exec=bash -c 'cd /home/vladyka/DIPLOM_PROJECT && ./start.sh'
+Icon=/home/vladyka/DIPLOM_PROJECT/assets/my-logist-icon.png
+Terminal=true
+Categories=Office;Utility;

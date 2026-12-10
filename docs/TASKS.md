@@ -213,3 +213,17 @@ flowchart LR
   * `npm run lint`, `npx tsc --noEmit`, `npm test` і `npm run build` завершуються з кодом `0` без попереджень.
 * **Спосіб перевірки результату:** Запустити повний пайплайн `npm run lint && npx tsc --noEmit && npm test && npm run build` і пройти фінальний smoke-test на чистому інстансі з `seed`-даними.
 * **Рекомендований Git commit:** `test(mvp): add acceptance integration tests and finalize launch documentation`
+
+---
+
+## T14. Лаунчер швидкого запуску одним кліком для замовника (Linux + Windows)
+* **Мета задачі:** Замовник не працює з терміналом — дати йому запуск застосунку подвійним кліком із теки проєкту.
+* **Вимоги до реалізації:**
+  * `start.sh` (Linux/macOS) та `start.bat` (Windows): автоматична підготовка при першому запуску — `npm install`, генерація `.env` із випадковими ключами `DATA_ENCRYPTION_KEY`/`SESSION_SECRET` (`scripts/init-env.mjs`), `prisma migrate deploy` + `seed` для порожньої бази, production-збірка `npm run build`, далі `npm start` із автоматичним вибором вільного порту (3000 → 3001) і відкриттям браузера.
+  * `My-LOGIST.desktop` — ярлик-іконка для подвійного кліку на Linux; іконка `assets/my-logist-icon.png`.
+* **Залежності:** `T13`.
+* **Критерії приймання:**
+  * Перший запуск на чистій теці (без `node_modules`, `.env`, бази) завершується робочим застосунком у браузері без участі термінала.
+  * Повторний запуск стартує без перезбирання; порт 3000, зайнятий іншим процесом, автоматично замінюється на 3001.
+* **Спосіб перевірки результату:** Повний сценарій першого запуску перевірено у тимчасовому `git worktree` зі свіжими `node_modules` і базою (Linux); `start.bat` перевіряється на Windows-машині замовника.
+* **Рекомендований Git commit:** `feat(launcher): T14 завершено — one-click start for Linux and Windows with auto-setup`
