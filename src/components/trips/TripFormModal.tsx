@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useMemo, useState, type FormEvent } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   Badge,
@@ -10,6 +16,11 @@ import {
   Select,
   type SelectOption,
 } from "@/components/ui";
+import {
+  QuickCreateModal,
+  type QuickCreateKind,
+  type QuickCreatedItem,
+} from "@/components/trips/QuickCreateModal";
 import { calculateTripFinance, calculateWeightDiff } from "@/lib/calculations";
 import {
   formatNumberSpaces,
@@ -29,6 +40,9 @@ import type {
   TripExpenseCategory,
   TripListItem,
   TripOptions,
+  TripSelectCounterparty,
+  TripSelectDriver,
+  TripSelectVehicle,
 } from "@/types/trips";
 
 const CARGO_TYPE_OPTIONS: ReadonlyArray<SelectOption> = [
@@ -153,6 +167,73 @@ function emptyForm(): TripFormState {
     status: "completed",
     expenses: [],
   };
+}
+
+const TRIP_DRAFT_KEY = "my-logist:trip-draft";
+
+const CONNECTION_ERROR_MESSAGE =
+  "Немає зв'язку з базою даних. Дані збережено в чернетці";
+
+interface TripDraft {
+  clientRequestId: string;
+  form: TripFormState;
+  failed: boolean;
+}
+
+function generateClientRequestId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function loadDraft(): TripDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(TRIP_DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<TripDraft> | null;
+    if (!parsed || typeof parsed !== "object") return null;
+    if (typeof parsed.form !== "object" || parsed.form === null) return null;
+    if (
+      typeof parsed.clientRequestId !== "string" ||
+      parsed.clientRequestId.length === 0
+    ) {
+      return null;
+    }
+    return {
+      clientRequestId: parsed.clientRequestId,
+      form: { ...emptyForm(), ...parsed.form } as TripFormState,
+      failed: parsed.failed === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function persistTripDraft(
+  form: TripFormState,
+  clientRequestId: string,
+  failed: boolean,
+) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      TRIP_DRAFT_KEY,
+      JSON.stringify({ clientRequestId, form, failed } satisfies TripDraft),
+    );
+  } catch {
+    // localStorage може бути недоступним (приватний режим) — чернетка не критична
+  }
+}
+
+function clearTripDraft() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(TRIP_DRAFT_KEY);
+  } catch {
+    // ігноруємо — чернетка просто залишиться невидаленою
+  }
 }
 
 function formFromTrip(trip: TripListItem): TripFormState {
@@ -303,47 +384,64 @@ export function TripFormModal({
   editing,
   onSaved,
 }: TripFormModalProps) {
-  const [form, setForm] = useState<TripFormState>(() =>
-    editing ? formFromTrip(editing) : emptyForm(),
+  const [draft] = useState<TripDraft | null>(() =>
+    editing ? null : loadDraft(),
   );
+  const [form, setForm] = useState<TripFormState>(() =>
+    editing ? formFromTrip(editing) : (draft?.form ?? emptyForm()),
+  );
+  const clientRequestIdRef = useRef(
+    draft?.clientRequestId ?? generateClientRequestId(),
+  );
+  const draftFailedRef = useRef(draft?.failed === true);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(() =>
+    draft?.failed === true ? CONNECTION_ERROR_MESSAGE : null,
+  );
+  const [canRetry, setCanRetry] = useState(() => draft?.failed === true);
   const [isSaving, setIsSaving] = useState(false);
+  const [localOptions, setLocalOptions] = useState<TripOptions>(options);
+  const [quickCreate, setQuickCreate] = useState<QuickCreateKind | null>(null);
+
+  useEffect(() => {
+    if (editing) return;
+    persistTripDraft(form, clientRequestIdRef.current, draftFailedRef.current);
+  }, [form, editing]);
 
   const selectedDriver =
-    options.drivers.find((d) => d.id === form.driverId) ?? null;
+    localOptions.drivers.find((d) => d.id === form.driverId) ?? null;
   const selectedVehicle =
-    options.vehicles.find((v) => v.id === form.vehicleId) ?? null;
+    localOptions.vehicles.find((v) => v.id === form.vehicleId) ?? null;
 
   const vehicleOptions = useMemo(
     () =>
-      options.vehicles
+      localOptions.vehicles
         .filter((v) => !v.isArchived || v.id === editing?.vehicleId)
         .map((v) => ({
           value: v.id,
           label: `${v.plateNumber} — ${v.brand} ${v.model} (${formatNumberSpaces(v.currentOdometerKm)} км)`,
         })),
-    [options.vehicles, editing?.vehicleId],
+    [localOptions.vehicles, editing?.vehicleId],
   );
   const driverOptions = useMemo(
     () =>
-      options.drivers
+      localOptions.drivers
         .filter((d) => !d.isArchived || d.id === editing?.driverId)
         .map((d) => ({
           value: d.id,
           label: `${d.fullName} — ${schemeLabel(d.salaryScheme, d.salaryRate)}, добові ${formatPlainUah(d.perDiemRateUah)}/день`,
         })),
-    [options.drivers, editing?.driverId],
+    [localOptions.drivers, editing?.driverId],
   );
   const counterpartyOptions = useMemo(
     () =>
-      options.counterparties
+      localOptions.counterparties
         .filter((c) => !c.isArchived || c.id === editing?.counterpartyId)
         .map((c) => ({
           value: c.id,
           label: `${c.name} (відстрочка ${c.paymentTermsDays} дн., типово ${paymentFormLabel(c.defaultPaymentForm)})`,
         })),
-    [options.counterparties, editing?.counterpartyId],
+    [localOptions.counterparties, editing?.counterpartyId],
   );
 
   const preview = useMemo(() => {
@@ -439,8 +537,7 @@ export function TripFormModal({
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitTrip() {
     const payload = buildPayload(form);
     const parsed = tripInputSchema.safeParse(payload);
     if (!parsed.success) {
@@ -453,13 +550,17 @@ export function TripFormModal({
 
     setIsSaving(true);
     setSubmitError(null);
+    setCanRetry(false);
     setFieldErrors({});
     try {
       const response = await fetch(
         editing ? `/api/trips/${editing.id}` : "/api/trips",
         {
           method: editing ? "PATCH" : "POST",
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            ...(editing ? {} : { "idempotency-key": clientRequestIdRef.current }),
+          },
           body: JSON.stringify(payload),
         },
       );
@@ -469,7 +570,18 @@ export function TripFormModal({
       } | null;
 
       if (response.ok) {
+        if (!editing) {
+          draftFailedRef.current = false;
+          clearTripDraft();
+        }
         onSaved(editing ? "Зміни рейсу збережено" : "Рейс успішно збережено");
+        return;
+      }
+      if (response.status >= 500) {
+        draftFailedRef.current = true;
+        persistTripDraft(form, clientRequestIdRef.current, true);
+        setSubmitError(CONNECTION_ERROR_MESSAGE);
+        setCanRetry(true);
         return;
       }
       if (response.status === 400 && body?.fieldErrors) {
@@ -478,17 +590,65 @@ export function TripFormModal({
         focusFirstInvalid(body.fieldErrors);
         return;
       }
-      setSubmitError(
-        body?.error ??
-          "Не вдалося зберегти рейс. Заповнені поля збережено — спробуйте ще раз.",
-      );
+      setSubmitError(body?.error ?? "Не вдалося зберегти рейс. Спробуйте ще раз.");
     } catch {
-      setSubmitError(
-        "Не вдалося зберегти рейс. Перевірте з’єднання та спробуйте ще раз — заповнені поля збережено.",
-      );
+      draftFailedRef.current = true;
+      persistTripDraft(form, clientRequestIdRef.current, true);
+      setSubmitError(CONNECTION_ERROR_MESSAGE);
+      setCanRetry(true);
     } finally {
       setIsSaving(false);
     }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitTrip();
+  }
+
+  function handleQuickCreated(item: QuickCreatedItem, kind: QuickCreateKind) {
+    setLocalOptions((prev) => {
+      if (kind === "vehicle") {
+        return {
+          ...prev,
+          vehicles: [...prev.vehicles, item as TripSelectVehicle],
+        };
+      }
+      if (kind === "driver") {
+        return {
+          ...prev,
+          drivers: [...prev.drivers, item as TripSelectDriver],
+        };
+      }
+      return {
+        ...prev,
+        counterparties: [
+          ...prev.counterparties,
+          item as TripSelectCounterparty,
+        ],
+      };
+    });
+
+    if (kind === "vehicle") {
+      setField("vehicleId", item.id);
+    } else if (kind === "driver") {
+      setField("driverId", item.id);
+    } else {
+      setForm((prev) => {
+        const next = { ...prev, counterpartyId: item.id };
+        if (prev.paymentForm === "") {
+          next.paymentForm = (item as TripSelectCounterparty).defaultPaymentForm;
+        }
+        return next;
+      });
+      clearError("counterpartyId");
+    }
+    setQuickCreate(null);
+  }
+
+  function handleOuterClose() {
+    if (quickCreate) return;
+    onClose();
   }
 
   const error = (key: string) => fieldErrors[key];
@@ -498,43 +658,62 @@ export function TripFormModal({
   const { finance, paymentForm, weight } = preview;
 
   return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title={editing ? `Редагувати рейс ${editing.tripNumber}` : "Додати рейс"}
-      subtitle="Всі фінансові показники рахуються автоматично під час заповнення"
-      maxWidth="xl"
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={isSaving}>
-            Скасувати
-          </Button>
-          <Button
-            type="submit"
-            form="trip-form"
-            isLoading={isSaving}
-            loadingText="Збереження..."
-          >
-            {editing ? "Зберегти зміни" : "Зберегти рейс"}
-          </Button>
-        </>
-      }
-    >
-      <form
-        id="trip-form"
-        onSubmit={handleSubmit}
-        noValidate
-        className="space-y-5"
+    <>
+      <Modal
+        isOpen
+        onClose={handleOuterClose}
+        title={editing ? `Редагувати рейс ${editing.tripNumber}` : "Додати рейс"}
+        subtitle="Всі фінансові показники рахуються автоматично під час заповнення"
+        maxWidth="xl"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={handleOuterClose}
+              disabled={isSaving}
+            >
+              Скасувати
+            </Button>
+            <Button
+              type="submit"
+              form="trip-form"
+              isLoading={isSaving}
+              loadingText="Збереження..."
+            >
+              {editing ? "Зберегти зміни" : "Зберегти рейс"}
+            </Button>
+          </>
+        }
       >
-        {submitError ? (
-          <div
-            role="alert"
-            className="elev-inset rounded-xl p-3 text-sm font-medium text-[#8A4233] flex items-start gap-2"
-          >
-            <span aria-hidden="true">!</span>
-            <span>{submitError}</span>
-          </div>
-        ) : null}
+        <form
+          id="trip-form"
+          onSubmit={handleSubmit}
+          noValidate
+          className="space-y-5"
+        >
+          {submitError ? (
+            <div
+              role="alert"
+              className="elev-inset rounded-xl p-3 text-sm font-medium text-[#8A4233]"
+            >
+              <div className="flex items-start gap-2">
+                <span aria-hidden="true">!</span>
+                <span>{submitError}</span>
+              </div>
+              {canRetry ? (
+                <div className="mt-2.5 flex justify-end">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void submitTrip()}
+                    disabled={isSaving}
+                  >
+                    Повторити спробу
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
 
         {hasPaidAccruals ? (
           <p
@@ -561,6 +740,15 @@ export function TripFormModal({
                   value={form.vehicleId}
                   onChange={(e) => setField("vehicleId", e.target.value)}
                   error={error("vehicleId")}
+                  actionSlot={
+                    <button
+                      type="button"
+                      onClick={() => setQuickCreate("vehicle")}
+                      className="text-xs font-semibold text-[#8A6B45] hover:text-[#6E5436] hover:underline cursor-pointer"
+                    >
+                      + Швидко додати ТЗ
+                    </button>
+                  }
                 />
                 <Select
                   id="trip-driverId"
@@ -571,6 +759,15 @@ export function TripFormModal({
                   value={form.driverId}
                   onChange={(e) => setField("driverId", e.target.value)}
                   error={error("driverId")}
+                  actionSlot={
+                    <button
+                      type="button"
+                      onClick={() => setQuickCreate("driver")}
+                      className="text-xs font-semibold text-[#8A6B45] hover:text-[#6E5436] hover:underline cursor-pointer"
+                    >
+                      + Швидко додати водія
+                    </button>
+                  }
                 />
                 <Select
                   id="trip-counterpartyId"
@@ -584,7 +781,7 @@ export function TripFormModal({
                     setForm((prev) => {
                       const next = { ...prev, counterpartyId };
                       if (prev.paymentForm === "") {
-                        const counterparty = options.counterparties.find(
+                        const counterparty = localOptions.counterparties.find(
                           (c) => c.id === counterpartyId,
                         );
                         if (counterparty)
@@ -595,6 +792,15 @@ export function TripFormModal({
                     clearError("counterpartyId");
                   }}
                   error={error("counterpartyId")}
+                  actionSlot={
+                    <button
+                      type="button"
+                      onClick={() => setQuickCreate("counterparty")}
+                      className="text-xs font-semibold text-[#8A6B45] hover:text-[#6E5436] hover:underline cursor-pointer"
+                    >
+                      + Швидко додати замовника
+                    </button>
+                  }
                 />
               </div>
             </section>
@@ -1074,6 +1280,14 @@ export function TripFormModal({
           </aside>
         </div>
       </form>
-    </Modal>
+      </Modal>
+      {quickCreate ? (
+        <QuickCreateModal
+          kind={quickCreate}
+          onClose={() => setQuickCreate(null)}
+          onCreated={(item) => handleQuickCreated(item, quickCreate)}
+        />
+      ) : null}
+    </>
   );
 }

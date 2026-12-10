@@ -497,16 +497,30 @@ async function createTripFinancials(
  * Обов'язково викликати всередині prisma.$transaction, щоб рейс, пробіг ТЗ,
  * нарахування водієві та транзакції були збережені або не збережені разом.
  */
+export interface CreateTripResult {
+  trip: Trip;
+  created: boolean;
+}
+
 export async function createTrip(
   db: Prisma.TransactionClient,
-  data: TripInput
-): Promise<Trip> {
+  data: TripInput,
+  clientRequestId?: string
+): Promise<CreateTripResult> {
+  if (clientRequestId) {
+    const existing = await db.trip.findUnique({ where: { clientRequestId } });
+    if (existing) {
+      return { trip: existing, created: false };
+    }
+  }
+
   const refs = await resolveTripReferences(db, data);
   const finance = computeFinance(data, refs);
 
   const trip = await db.trip.create({
     data: {
       ...tripAccountingFields(data, finance),
+      clientRequestId: clientRequestId ?? null,
       tripNumber: await allocateTripNumber(db, data.startDate),
       paymentStatus: "pending",
       paymentDueDate: computePaymentDueDate(
@@ -524,7 +538,7 @@ export async function createTrip(
   }
 
   await createTripFinancials(db, { trip, data, finance, refs });
-  return trip;
+  return { trip, created: true };
 }
 
 function isManagedExpense(

@@ -88,6 +88,7 @@
 | :--- | :--- | :--- | :--- |
 | `id` | `string` (UUID) | Обов’язкове (PK) | Унікальний ідентифікатор рейсу |
 | `tripNumber` | `string` | Обов’язкове (Unique) | Читабельний номер рейсу (напр., `TR-2026-0142`) |
+| `clientRequestId` | `string \| null` | Необов’язкове (Unique) | Ключ ідемпотентності форми створення рейсу (захист від дублікатів при повторній відправці, напр. після збою мережі) |
 | `vehicleId` | `string` (FK) | Обов’язкове | Посилання на тягач (`Vehicle.id`) |
 | `driverId` | `string` (FK) | Обов’язкове | Посилання на водія (`Driver.id`) |
 | `counterpartyId` | `string` (FK) | Обов’язкове | Посилання на фірму-замовника (`Counterparty.id`) |
@@ -320,6 +321,7 @@ export interface Counterparty {
 export interface Trip {
   id: string;
   tripNumber: string;
+  clientRequestId: string | null;
   vehicleId: string;
   driverId: string;
   counterpartyId: string;
@@ -470,6 +472,7 @@ export interface AppSettings {
   "trip": {
     "id": "trp-1042",
     "tripNumber": "TR-2026-0142",
+    "clientRequestId": null,
     "vehicleId": "veh-001",
     "driverId": "drv-001",
     "counterpartyId": "cnt-001",
@@ -689,6 +692,7 @@ erDiagram
     TRIP {
         string id PK
         string tripNumber UK
+        string clientRequestId UK
         string vehicleId FK
         string driverId FK
         string counterpartyId FK

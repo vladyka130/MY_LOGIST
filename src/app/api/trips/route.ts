@@ -34,6 +34,12 @@ export async function GET(request: Request) {
   }
 }
 
+function readIdempotencyKey(request: Request): string | undefined {
+  const raw = request.headers.get("idempotency-key")?.trim();
+  if (!raw) return undefined;
+  return raw.length > 100 ? undefined : raw;
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as unknown;
@@ -48,8 +54,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const trip = await prisma.$transaction((tx) => createTrip(tx, parsed.data));
-    return NextResponse.json({ trip }, { status: 201 });
+    const clientRequestId = readIdempotencyKey(request);
+    const { trip, created } = await prisma.$transaction((tx) =>
+      createTrip(tx, parsed.data, clientRequestId)
+    );
+    return NextResponse.json({ trip }, { status: created ? 201 : 200 });
   } catch (error) {
     if (error instanceof TripDomainError) {
       return NextResponse.json(

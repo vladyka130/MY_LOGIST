@@ -191,6 +191,19 @@ function postTrip(payload: unknown) {
   );
 }
 
+function postTripWithKey(payload: unknown, clientRequestId: string) {
+  return POST(
+    new Request(BASE_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "idempotency-key": clientRequestId,
+      },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
 function patchTrip(id: string, payload: unknown) {
   return PATCH(
     new Request(`${BASE_URL}/${id}`, {
@@ -479,6 +492,29 @@ describe("T08 (інтеграція, ізольована БД): /api/trips", ()
         where: { tripId: trip.id, type: "income" },
       });
       expect(income.amountUah).toBe(41500);
+    });
+
+    it("AC14: повторний POST із тим самим Idempotency-Key не створює дублікат", async () => {
+      const key = "draft-key-ac14-0001";
+      const payload = ac02Input();
+
+      const first = await postTripWithKey(payload, key);
+      expect(first.status).toBe(201);
+      const firstTrip = (await first.json()).trip;
+      expect(firstTrip.clientRequestId).toBe(key);
+
+      const retry = await postTripWithKey(payload, key);
+      expect(retry.status).toBe(200);
+      const retriedTrip = (await retry.json()).trip;
+      expect(retriedTrip.id).toBe(firstTrip.id);
+      expect(retriedTrip.clientRequestId).toBe(key);
+
+      const otherKey = await postTripWithKey(payload, "draft-key-ac14-0002");
+      expect(otherKey.status).toBe(201);
+      expect((await otherKey.json()).trip.id).not.toBe(firstTrip.id);
+
+      expect(await db.trip.count()).toBe(2);
+      expect(await db.trip.count({ where: { clientRequestId: key } })).toBe(1);
     });
   });
 
