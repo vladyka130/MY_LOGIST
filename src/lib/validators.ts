@@ -693,6 +693,17 @@ export const financeListQuerySchema = z.object({
 
 export type FinanceListQuery = z.infer<typeof financeListQuerySchema>;
 
+export const dashboardQuerySchema = z.object({
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Некоректна дата початку періоду")
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Некоректна дата кінця періоду")
+    .optional(),
+});
+
 export const tripListQuerySchema = z.object({
   dateFrom: z
     .string()

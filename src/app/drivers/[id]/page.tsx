@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
@@ -99,6 +99,7 @@ export default function DriverDetailPage() {
   const [balance, setBalance] = useState<BalanceSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isMissing, setIsMissing] = useState(false);
 
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -120,25 +121,34 @@ export default function DriverDetailPage() {
   const fetchDriver = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+    const qs = new URLSearchParams();
+    if (dateFrom) qs.set("dateFrom", dateFrom);
+    if (dateTo) qs.set("dateTo", dateTo);
+    let res: Response;
     try {
-      const qs = new URLSearchParams();
-      if (dateFrom) qs.set("dateFrom", dateFrom);
-      if (dateTo) qs.set("dateTo", dateTo);
-      const res = await fetch(`/api/drivers/${driverId}?${qs.toString()}`);
-      if (!res.ok) {
-        throw new Error("Не вдалося завантажити картку водія");
-      }
-      const data = (await res.json()) as {
-        driver: DriverDetail;
-        balance: BalanceSummary;
-      };
-      setDriver(data.driver);
-      setBalance(data.balance);
+      res = await fetch(`/api/drivers/${driverId}?${qs.toString()}`);
     } catch {
-      setLoadError("Водія не знайдено або сталася помилка завантаження.");
-    } finally {
+      setLoadError("Немає зв'язку з базою даних. Спробуйте ще раз.");
       setIsLoading(false);
+      return;
     }
+    if (res.status === 404) {
+      setIsLoading(false);
+      setIsMissing(true);
+      return;
+    }
+    if (!res.ok) {
+      setLoadError("Не вдалося завантажити картку водія. Спробуйте ще раз.");
+      setIsLoading(false);
+      return;
+    }
+    const data = (await res.json()) as {
+      driver: DriverDetail;
+      balance: BalanceSummary;
+    };
+    setDriver(data.driver);
+    setBalance(data.balance);
+    setIsLoading(false);
   }, [driverId, dateFrom, dateTo]);
 
   useEffect(() => {
@@ -207,6 +217,12 @@ export default function DriverDetailPage() {
     } finally {
       setIsSettling(false);
     }
+  }
+
+  // notFound() має викликатися під час рендеру, а не в async-функції:
+  // інакше помилка стає unhandled rejection і 404-сторінка не показується.
+  if (isMissing) {
+    notFound();
   }
 
   return (

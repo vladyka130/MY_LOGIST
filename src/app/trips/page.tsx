@@ -247,6 +247,15 @@ export default function TripsPage() {
     void fetchTrips();
   }, [fetchTrips]);
 
+  // Глибоке посилання з головної панелі «+ Додати рейс»: /trips?create=1
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("create") === "1") {
+      window.history.replaceState(null, "", "/trips");
+      setModalOpen(true);
+    }
+  }, []);
+
   const hasActiveFilters = useMemo(
     () =>
       (Object.keys(NO_FILTERS) as ReadonlyArray<keyof TripFilters>).some(

@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, notFound } from "next/navigation";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -126,6 +126,7 @@ export default function TripDetailPage() {
   const [detail, setDetail] = useState<TripDetailResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isMissing, setIsMissing] = useState(false);
 
   const [editOpen, setEditOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
@@ -138,21 +139,27 @@ export default function TripDetailPage() {
   const fetchDetail = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+    let res: Response;
     try {
-      const res = await fetch(`/api/trips/${tripId}`);
-      if (!res.ok) {
-        throw new Error("Помилка завантаження");
-      }
-      const data = (await res.json()) as TripDetailResponse;
-      setDetail(data);
-      setPaidAt(data.today);
+      res = await fetch(`/api/trips/${tripId}`);
     } catch {
-      setLoadError(
-        "Рейс не знайдено або сталася помилка. Перевірте посилання."
-      );
-    } finally {
+      setLoadError("Немає зв'язку з базою даних. Спробуйте ще раз.");
       setIsLoading(false);
+      return;
     }
+    if (res.status === 404) {
+      setIsLoading(false);
+      setIsMissing(true);
+      return;
+    }
+    if (!res.ok) {
+      setLoadError("Не вдалося завантажити картку рейса. Спробуйте ще раз.");
+      setIsLoading(false);
+      return;
+    }
+    const data = (await res.json()) as TripDetailResponse;
+    setDetail(data);
+    setIsLoading(false);
   }, [tripId]);
 
   useEffect(() => {
@@ -229,6 +236,12 @@ export default function TripDetailPage() {
 
   const finance = trip?.finance;
 
+  // notFound() має викликатися під час рендеру, а не в async-функції:
+  // інакше помилка стає unhandled rejection і 404-сторінка не показується.
+  if (isMissing) {
+    notFound();
+  }
+
   return (
     <AppShell
       title={trip ? `Рейс ${trip.tripNumber}` : "Картка рейса"}
@@ -271,7 +284,10 @@ export default function TripDetailPage() {
                   variant="primary"
                   size="sm"
                   leftIcon={<BadgeCheck className="w-4 h-4" />}
-                  onClick={() => setPayOpen(true)}
+                  onClick={() => {
+                    setPaidAt(detail?.today ?? "");
+                    setPayOpen(true);
+                  }}
                 >
                   Позначити як оплачений
                 </Button>

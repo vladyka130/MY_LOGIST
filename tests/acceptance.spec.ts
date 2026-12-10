@@ -9,7 +9,9 @@ async function loginAsOwner(page: Page) {
   await page.getByRole("button", { name: "Увійти" }).click();
   await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
   await page.waitForLoadState("networkidle");
-  await expect(page.getByText("Фактичні надходження")).toBeVisible();
+  await expect(
+    page.getByText("Фактичні надходження", { exact: true })
+  ).toBeVisible();
 }
 
 test.describe("My-LOGIST E2E (поточний стан застосунку)", () => {
@@ -116,7 +118,7 @@ test.describe("My-LOGIST E2E (поточний стан застосунку)", 
     await page.goto("/");
     await page
       .getByRole("navigation", { name: "Основна навігація" })
-      .getByRole("button", { name: /Рейси/ })
+      .getByRole("link", { name: /Рейси/ })
       .click();
     await expect(page).toHaveURL(/\/trips$/);
     await expect(
@@ -173,20 +175,21 @@ test.describe("My-LOGIST E2E (поточний стан застосунку)", 
     for (const moduleName of [
       "Головна",
       "Рейси",
-      "Витрати",
       "Фінанси",
       "Парк",
       "Водії",
       "Налаштування",
     ]) {
       await expect(
-        sidebar.getByRole("button", { name: new RegExp(moduleName) })
+        sidebar.getByRole("link", { name: new RegExp(moduleName) })
       ).toBeVisible();
     }
 
-    await expect(page.getByText("My-LOGIST").first()).toBeVisible();
-    await expect(page.getByText("Фактичні надходження")).toBeVisible();
-    await expect(page.getByText("Чистий прибуток (Маржа)")).toBeVisible();
+    await expect(page.locator("aside").getByText("My-LOGIST")).toBeVisible();
+    await expect(
+      page.getByText("Фактичні надходження", { exact: true })
+    ).toBeVisible();
+    await expect(page.getByText("Чистий баланс")).toBeVisible();
   });
 
   test("AC02: Створення рейсу через форму «Додати рейс» додає запис у реєстр", async ({

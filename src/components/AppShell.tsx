@@ -9,7 +9,6 @@ import {
   LogOut,
   Map,
   Menu,
-  Receipt,
   Settings,
   Truck,
   Users,
@@ -25,12 +24,6 @@ interface AppShellProps {
 const NAV_LINKS = [
   { href: "/", label: "Головна", Icon: Home, activePrefix: "/" },
   { href: "/trips", label: "Рейси", Icon: Map, activePrefix: "/trips" },
-  {
-    href: "/?tab=expenses",
-    label: "Витрати",
-    Icon: Receipt,
-    activePrefix: "/expenses",
-  },
   {
     href: "/finance",
     label: "Фінанси",

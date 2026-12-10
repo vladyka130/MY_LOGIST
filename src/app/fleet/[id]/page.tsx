@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, notFound } from "next/navigation";
 import { ArrowLeft, Wrench } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
@@ -90,6 +90,7 @@ export default function VehicleDetailPage() {
   const [vehicle, setVehicle] = useState<VehicleDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isMissing, setIsMissing] = useState(false);
 
   const [maintModalOpen, setMaintModalOpen] = useState(false);
   const [date, setDate] = useState("2026-12-09");
@@ -106,19 +107,30 @@ export default function VehicleDetailPage() {
   const fetchVehicle = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+    let res: Response;
     try {
-      const res = await fetch(`/api/vehicles/${vehicleId}`);
-      if (!res.ok) {
-        throw new Error("Не вдалося завантажити картку ТЗ");
-      }
-      const data = (await res.json()) as { vehicle: VehicleDetail };
-      setVehicle(data.vehicle);
-      setOdometerKm(String(data.vehicle.currentOdometerKm));
+      res = await fetch(`/api/vehicles/${vehicleId}`);
     } catch {
-      setLoadError("Транспортний засіб не знайдено або сталася помилка.");
-    } finally {
+      setLoadError("Немає зв'язку з базою даних. Спробуйте ще раз.");
       setIsLoading(false);
+      return;
     }
+    if (res.status === 404) {
+      setIsLoading(false);
+      setIsMissing(true);
+      return;
+    }
+    if (!res.ok) {
+      setLoadError(
+        "Не вдалося завантажити картку транспортного засобу. Спробуйте ще раз.",
+      );
+      setIsLoading(false);
+      return;
+    }
+    const data = (await res.json()) as { vehicle: VehicleDetail };
+    setVehicle(data.vehicle);
+    setOdometerKm(String(data.vehicle.currentOdometerKm));
+    setIsLoading(false);
   }, [vehicleId]);
 
   useEffect(() => {
@@ -177,6 +189,12 @@ export default function VehicleDetailPage() {
     } finally {
       setIsSaving(false);
     }
+  }
+
+  // notFound() має викликатися під час рендеру, а не в async-функції:
+  // інакше помилка стає unhandled rejection і 404-сторінка не показується.
+  if (isMissing) {
+    notFound();
   }
 
   return (

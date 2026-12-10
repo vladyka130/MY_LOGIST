@@ -36,7 +36,9 @@ test.describe("T04: Авторизація власника (/login) та зах
 
     await expect(page).toHaveURL(/\/$/, { timeout: 15000 });
     await page.waitForLoadState("networkidle");
-    await expect(page.getByText("Фактичні надходження")).toBeVisible();
+    await expect(
+      page.getByText("Фактичні надходження", { exact: true })
+    ).toBeVisible();
 
     const sidebar = page.getByRole("navigation", {
       name: "Основна навігація",
@@ -44,14 +46,13 @@ test.describe("T04: Авторизація власника (/login) та зах
     for (const moduleName of [
       "Головна",
       "Рейси",
-      "Витрати",
       "Фінанси",
       "Парк",
       "Водії",
       "Налаштування",
     ]) {
       await expect(
-        sidebar.getByRole("button", { name: new RegExp(moduleName) })
+        sidebar.getByRole("link", { name: new RegExp(moduleName) })
       ).toBeVisible();
     }
 
