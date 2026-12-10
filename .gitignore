@@ -5,6 +5,7 @@
 
 # Next.js / Build
 /.next/
+/.next-prod/
 /out/
 /build
 /dist

@@ -219,7 +219,7 @@ flowchart LR
 ## T14. Лаунчер швидкого запуску одним кліком для замовника (Linux + Windows)
 * **Мета задачі:** Замовник не працює з терміналом — дати йому запуск застосунку подвійним кліком із теки проєкту.
 * **Вимоги до реалізації:**
-  * `start.sh` (Linux/macOS) та `start.bat` (Windows): автоматична підготовка при першому запуску — `npm install`, генерація `.env` із випадковими ключами `DATA_ENCRYPTION_KEY`/`SESSION_SECRET` (`scripts/init-env.mjs`), `prisma migrate deploy` + `seed` для порожньої бази, production-збірка `npm run build`, далі `npm start` із автоматичним вибором вільного порту (3000 → 3001) і відкриттям браузера.
+  * `start.sh` (Linux/macOS) та `start.bat` (Windows): автоматична підготовка при першому запуску — `npm install`, генерація `.env` із випадковими ключами `DATA_ENCRYPTION_KEY`/`SESSION_SECRET` (`scripts/init-env.mjs`), `prisma migrate deploy` + `seed` для порожньої бази, production-збірка `npm run build` в окрему теку `.next-prod` (`NEXT_DIST_DIR`, щоб не конфліктувати з dev-сервером у `.next`), далі `npm start` із автоматичним вибором вільного порту (3000 → 3001) і відкриттям браузера.
   * `My-LOGIST.desktop` — ярлик-іконка для подвійного кліку на Linux; іконка `assets/my-logist-icon.png`.
 * **Залежності:** `T13`.
 * **Критерії приймання:**

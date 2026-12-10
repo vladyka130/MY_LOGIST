@@ -38,9 +38,9 @@ if [ ! -f prisma/dev.db ]; then
   npx prisma db seed || exit 1
 fi
 
-if [ ! -f .next/BUILD_ID ]; then
+if [ ! -f .next-prod/BUILD_ID ]; then
   echo "=== Крок 4/4: збираю застосунок (тільки перший запуск) ==="
-  npm run build || exit 1
+  NEXT_DIST_DIR=".next-prod" npm run build || exit 1
 fi
 
 PORT="${PORT:-3000}"
@@ -75,4 +75,4 @@ if [ "${NO_BROWSER:-0}" != "1" ]; then
   ) &
 fi
 
-npm start -- -p "$PORT"
+NEXT_DIST_DIR=".next-prod" npm start -- -p "$PORT"

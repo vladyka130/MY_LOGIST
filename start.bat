@@ -34,8 +34,9 @@ if not exist prisma\dev.db (
   if errorlevel 1 goto :fail
 )
 
-if not exist .next\BUILD_ID (
+if not exist .next-prod\BUILD_ID (
   echo === Крок 4/4: збираю застосунок (тільки перший запуск) ===
+  set "NEXT_DIST_DIR=.next-prod"
   call npm run build
   if errorlevel 1 goto :fail
 )
@@ -51,6 +52,7 @@ echo Зупинка: закрийте це вікно або натисніть 
 echo.
 
 start "" /min cmd /c "timeout /t 5 /nobreak >nul & start "" http://localhost:%PORT%"
+set "NEXT_DIST_DIR=.next-prod"
 call npm start -- -p %PORT%
 goto :eof
 
