@@ -92,6 +92,7 @@ function toListItem(trip: TripDetail): TripListItem {
       .map((e) => ({
         id: e.id,
         category: e.category as TripListItem["expenses"][number]["category"],
+        date: e.date,
         amountUah: e.amountUah,
         paymentForm: e.paymentForm,
         fuelLiters: e.fuelLiters,

@@ -1,5 +1,39 @@
 import { z } from "zod";
 
+/**
+ * Розпізнає число, введене в українській локалі: «1 234,56», «1234,56», «0.5».
+ * Повертає `null`, якщо рядок не є числом, — тоді схема дасть звичну помилку.
+ */
+export function parseUaNumber(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+  if (typeof value !== "string") return null;
+  const normalized = value
+    .replace(/\s/g, "")
+    .replace(",", ".");
+  if (normalized.length === 0) return null;
+  if (!/^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(normalized)) return null;
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * `z.coerce.number()` втрачає коми в рядках (`"1234,56"` → `NaN`).
+ * Ця нормалізація лишає поведінку незмінною для всього, що вже працювало
+ * (порожній рядок, `null`, число, «1234.56»), і лише додає підтримку коми.
+ */
+function normalizeNumericInput(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return value;
+  const parsed = parseUaNumber(trimmed);
+  return parsed === null ? value : parsed;
+}
+
+const uaCoerceNumber = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(normalizeNumericInput, schema);
+
 export const paymentFormSchema = z.enum(["F1", "F2", "F3"], {
   errorMap: () => ({ message: "Оберіть форму оплати: Ф1, Ф2 або Ф3" }),
 });
@@ -201,11 +235,46 @@ export const driverPayoutCreateSchema = z.object({
   tripId: z.string().optional().nullable(),
 });
 
-export const driverPayoutSettleSchema = z.object({
-  action: z.enum(["mark_paid", "settle"]),
-  payoutId: z.string().optional(),
+const settleDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату (РРРР-ММ-ДД)")
+  .optional();
+
+const settleCommon = {
   paymentForm: paymentFormSchema.default("F3"),
-});
+  dateFrom: settleDate,
+  dateTo: settleDate,
+};
+
+/**
+ * Виплата водієві: `mark_paid` закриває одне конкретне нарахування,
+ * `settle` — усі невиплачені в межах обраного періоду. Період обов'язковий
+ * для узгодження з кнопкою «Виплатити залишок», яка показує фільтрований борг.
+ */
+export const driverPayoutSettleSchema = z
+  .discriminatedUnion("action", [
+    z.object({
+      action: z.literal("mark_paid"),
+      payoutId: z
+        .string()
+        .trim()
+        .min(1, "Вкажіть нарахування, яке позначаєте виплаченим"),
+      ...settleCommon,
+    }),
+    z.object({
+      action: z.literal("settle"),
+      ...settleCommon,
+    }),
+  ])
+  .superRefine((data, ctx) => {
+    if (data.dateFrom && data.dateTo && data.dateFrom > data.dateTo) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dateFrom"],
+        message: "Дата «від» не може бути пізнішою за дату «до»",
+      });
+    }
+  });
 
 export const orderSourceSchema = z.enum([
   "direct",
@@ -294,18 +363,27 @@ const optionalIsoDate = (label: string) =>
 export const tripExpenseInputSchema = z.object({
   id: z.string().optional(),
   category: tripExpenseCategorySchema,
-  amountUah: z.coerce
-    .number({
-      invalid_type_error: "Сума витрати має бути числом більшим за 0",
-    })
-    .positive("Сума витрати має бути більшою за 0")
-    .max(10_000_000, "Сума витрати занадто велика"),
-  paymentForm: paymentFormSchema,
-  fuelLiters: z.coerce
-    .number({ invalid_type_error: "Кількість літрів має бути числом" })
-    .positive("Кількість літрів має бути більшою за 0")
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть дату витрати (РРРР-ММ-ДД)")
     .optional()
     .nullable(),
+  amountUah: uaCoerceNumber(
+    z.coerce
+      .number({
+        invalid_type_error: "Сума витрати має бути числом більшим за 0",
+      })
+      .positive("Сума витрати має бути більшою за 0")
+      .max(10_000_000, "Сума витрати занадто велика")
+  ),
+  paymentForm: paymentFormSchema,
+  fuelLiters: uaCoerceNumber(
+    z.coerce
+      .number({ invalid_type_error: "Кількість літрів має бути числом" })
+      .positive("Кількість літрів має бути більшою за 0")
+      .optional()
+      .nullable()
+  ),
   fuelStationName: optionalText(60, "Назва АЗС занадто довга"),
 });
 
@@ -542,10 +620,12 @@ const financeTransactionDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату операції (РРРР-ММ-ДД)");
 
 const financeMoney = (label: string) =>
-  z.coerce
-    .number({ invalid_type_error: `Сума ${label} має бути числом` })
-    .positive(`Сума ${label} має бути більшою за 0`)
-    .max(100_000_000, "Сума операції занадто велика");
+  uaCoerceNumber(
+    z.coerce
+      .number({ invalid_type_error: `Сума ${label} має бути числом` })
+      .positive(`Сума ${label} має бути більшою за 0`)
+      .max(100_000_000, "Сума операції занадто велика")
+  );
 
 const financeOptionalRef = z
   .string()
@@ -561,11 +641,13 @@ const financeDescription = z
   .optional()
   .nullable();
 
-const financeFuelLiters = z.coerce
-  .number({ invalid_type_error: "Кількість літрів має бути числом" })
-  .positive("Кількість літрів має бути більшою за 0")
-  .optional()
-  .nullable();
+const financeFuelLiters = uaCoerceNumber(
+  z.coerce
+    .number({ invalid_type_error: "Кількість літрів має бути числом" })
+    .positive("Кількість літрів має бути більшою за 0")
+    .optional()
+    .nullable()
+);
 
 const financeFuelStation = z
   .string()

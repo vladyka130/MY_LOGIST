@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { maintenanceCreateSchema } from "@/lib/validators";
+import { recalculateTripFinance } from "@/lib/trips-service";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -82,7 +83,13 @@ export async function POST(request: Request, context: RouteContext) {
         });
       }
 
-      return { record, transaction };
+      // Ремонт у рейсі змінює його фактичні витрати — підсумки рейса
+      // перераховуються за записами, а не за формою створення рейса.
+      const trip = data.tripId
+        ? await recalculateTripFinance(tx, data.tripId)
+        : null;
+
+      return { record, transaction, trip };
     });
 
     return NextResponse.json(result, { status: 201 });

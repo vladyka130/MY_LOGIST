@@ -1223,4 +1223,125 @@ describe("T10 (інтеграція, ізольована БД): картка а
     expect(await countAllRecords()).toEqual(before);
     expect(await db.trip.count({ where: { id: trip.id } })).toBe(1);
   });
+
+  it("AC08: редагування форми рейса зберігає ремонт у дорозі в підсумках", async () => {
+    const trip = await createAc02Trip();
+    const repair = await postTripExpense(trip.id, {
+      date: "2026-11-27",
+      category: "repair",
+      description: "Заміна гальмівних колодок",
+      serviceStationName: "СТО «Дорожник»",
+      partsCostUah: 650,
+      laborCostUah: 1200,
+      paymentForm: "F3",
+    });
+    expect(repair.status).toBe(201);
+
+    const fuel = await db.financialTransaction.findFirstOrThrow({
+      where: { tripId: trip.id, category: "fuel" },
+    });
+    const edited = await patchTrip(trip.id, {
+      ...ac02Input(),
+      expenses: [{ ...ac02Input().expenses[0], id: fuel.id }],
+    });
+    expect(edited.status).toBe(200);
+
+    // реєстр «Фінанси» для рейса: 11 270 ПММ + 1 850 ремонт
+    const journal = await db.financialTransaction.aggregate({
+      _sum: { amountUah: true },
+      where: { tripId: trip.id, type: "expense" },
+    });
+    expect(journal._sum.amountUah).toBe(13120);
+
+    const stored = await db.trip.findUniqueOrThrow({ where: { id: trip.id } });
+    expect(stored).toMatchObject({
+      totalExpensesUah: 19660,
+      netProfitUah: 20240,
+    });
+
+    const detail = (await (await getTripDetail(trip.id)).json()).trip;
+    expect(detail.finance).toMatchObject({
+      roadExpensesUah: 13120,
+      totalExpensesUah: 19660,
+      netProfitUah: 20240,
+    });
+
+    const list = await (await getTrips()).json();
+    expect(list.trips[0]).toMatchObject({ id: trip.id, netProfitUah: 20240 });
+    expect(list.summary.netProfitUah).toBe(20240);
+  });
+
+  it("AC11: дата витрати рейса лишається за записом і змінюється лише явно", async () => {
+    const payload = {
+      ...ac02Input(),
+      startDate: "2026-12-01",
+      endDate: "2026-12-04",
+      tripDays: 4,
+      expenses: [
+        {
+          category: "fuel",
+          date: "2026-12-02",
+          amountUah: 6000,
+          paymentForm: "F3",
+          fuelLiters: 100,
+          fuelStationName: "OKKO",
+        },
+      ],
+    };
+
+    const created = await postTrip(payload);
+    expect(created.status).toBe(201);
+    const tripId = (await created.json()).trip.id as string;
+    const fuel = await db.financialTransaction.findFirstOrThrow({
+      where: { tripId, category: "fuel" },
+    });
+    expect(fuel.date).toBe("2026-12-02");
+
+    // перенесення початку рейса не рухає вже збережену заправку
+    const moved = await patchTrip(tripId, {
+      ...payload,
+      startDate: "2026-12-05",
+      endDate: "2026-12-08",
+      expenses: [{ ...payload.expenses[0], id: fuel.id }],
+    });
+    expect(moved.status).toBe(200);
+    expect(
+      (await db.financialTransaction.findUniqueOrThrow({ where: { id: fuel.id } }))
+        .date
+    ).toBe("2026-12-02");
+
+    // явна дата з форми застосовується
+    const explicit = await patchTrip(tripId, {
+      ...payload,
+      startDate: "2026-12-05",
+      endDate: "2026-12-08",
+      expenses: [{ ...payload.expenses[0], id: fuel.id, date: "2026-12-06" }],
+    });
+    expect(explicit.status).toBe(200);
+    expect(
+      (await db.financialTransaction.findUniqueOrThrow({ where: { id: fuel.id } }))
+        .date
+    ).toBe("2026-12-06");
+  });
+
+  it("AC10: витрата рейса приймає суму та літри з комою", async () => {
+    const response = await postTrip({
+      ...ac02Input(),
+      expenses: [
+        {
+          category: "fuel",
+          amountUah: "11270,56",
+          paymentForm: "F1",
+          fuelLiters: "200,5",
+          fuelStationName: "WOG",
+        },
+      ],
+    });
+    expect(response.status).toBe(201);
+
+    const fuel = await db.financialTransaction.findFirstOrThrow({
+      where: { category: "fuel" },
+    });
+    expect(fuel).toMatchObject({ amountUah: 11270.56, fuelLiters: 200.5 });
+  });
 });

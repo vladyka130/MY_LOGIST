@@ -9,6 +9,7 @@ export type TripExpenseCategory = "fuel" | "parking" | "toll" | "other";
 export interface TripExpenseLine {
   id: string;
   category: TripExpenseCategory;
+  date: string;
   amountUah: number;
   paymentForm: PaymentForm;
   fuelLiters: number | null;

@@ -118,18 +118,27 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
-    const { action, payoutId, paymentForm } = parsed.data;
+    const settle = parsed.data;
+    const paymentForm = settle.paymentForm;
     const today = new Date().toISOString().slice(0, 10);
+    const periodFilter =
+      settle.dateFrom || settle.dateTo
+        ? {
+            ...(settle.dateFrom ? { gte: settle.dateFrom } : {}),
+            ...(settle.dateTo ? { lte: settle.dateTo } : {}),
+          }
+        : null;
 
     const updatedCount = await prisma.$transaction(async (tx) => {
       const targets = await tx.driverPayout.findMany({
         where:
-          action === "mark_paid" && payoutId
-            ? { id: payoutId, driverId: id, isPaid: false }
+          settle.action === "mark_paid"
+            ? { id: settle.payoutId, driverId: id, isPaid: false }
             : {
                 driverId: id,
                 isPaid: false,
                 payoutType: { in: ["salary", "per_diem", "bonus"] },
+                ...(periodFilter ? { date: periodFilter } : {}),
               },
       });
 

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as GET_LIST, POST } from "@/app/api/vehicles/route";
+import { POST as POST_MAINTENANCE } from "@/app/api/vehicles/[id]/maintenance/route";
 import { DELETE } from "@/app/api/vehicles/[id]/route";
 import {
   INTEGRATION_DATABASE_URL,
@@ -159,6 +160,17 @@ function listVehicles(query = "") {
   return GET_LIST(new Request(`${BASE_URL}${query}`));
 }
 
+function postMaintenance(vehicleId: string, payload: unknown) {
+  return POST_MAINTENANCE(
+    new Request(`${BASE_URL}/${vehicleId}/maintenance`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+    { params: Promise.resolve({ id: vehicleId }) }
+  );
+}
+
 describe("T13 (інтеграція, ізольована БД): /api/vehicles — валідація та Soft Delete", () => {
   beforeAll(async () => {
     if (process.env.DATABASE_URL !== INTEGRATION_DATABASE_URL) {
@@ -270,6 +282,70 @@ describe("T13 (інтеграція, ізольована БД): /api/vehicles �
     expect(missing.status).toBe(404);
     expect(await missing.json()).toEqual({
       error: "Транспортний засіб не знайдено",
+    });
+  });
+
+  it("AC08: ремонт ТЗ із прив'язкою до рейса перераховує підсумки рейса", async () => {
+    await db.driverPayout.createMany({
+      data: [
+        {
+          id: "dp-salary",
+          driverId: "drv-a",
+          tripId: "trp-1",
+          date: "2026-11-03",
+          payoutType: "salary",
+          amountUah: 3000,
+          paymentForm: "F3",
+          isPaid: false,
+        },
+        {
+          id: "dp-perdiem",
+          driverId: "drv-a",
+          tripId: "trp-1",
+          date: "2026-11-03",
+          payoutType: "per_diem",
+          amountUah: 1000,
+          paymentForm: "F3",
+          isPaid: false,
+        },
+      ],
+    });
+    await db.trip.update({
+      where: { id: "trp-1" },
+      data: { totalExpensesUah: 13000, netProfitUah: 11000 },
+    });
+
+    const response = await postMaintenance("veh-a", {
+      date: "2026-11-02",
+      serviceType: "repair",
+      description: "Заміна колеса в дорозі",
+      odometerKm: 684500,
+      partsCostUah: 1500,
+      laborCostUah: 350,
+      paymentForm: "F3",
+      tripId: "trp-1",
+    });
+    expect(response.status).toBe(201);
+
+    // реєстр: 9 000 ПММ (фікстура) + 1 850 ремонт = 10 850;
+    // підсумки рейса = 10 850 + 3 000 ЗП + 1 000 добові = 14 850;
+    // чистий прибуток = 30 000 − 6 000 ПДВ(Ф1) − 14 850 = 9 150
+    const journal = await db.financialTransaction.aggregate({
+      _sum: { amountUah: true },
+      where: { tripId: "trp-1", type: "expense" },
+    });
+    expect(journal._sum.amountUah).toBe(10850);
+
+    const { trip } = await response.json();
+    expect(trip).toMatchObject({
+      id: "trp-1",
+      totalExpensesUah: 14850,
+      netProfitUah: 9150,
+    });
+    const stored = await db.trip.findUniqueOrThrow({ where: { id: "trp-1" } });
+    expect(stored).toMatchObject({
+      totalExpensesUah: 14850,
+      netProfitUah: 9150,
     });
   });
 });

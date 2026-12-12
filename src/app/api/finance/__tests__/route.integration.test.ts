@@ -596,4 +596,43 @@ describe("T11 (інтеграція, ізольована БД): /api/finance", 
     const response = await getFinance("dateFrom=не-дата");
     expect(response.status).toBe(400);
   });
+
+  it("AC10: сума та літри з комою (український формат) зберігаються без спотворень", async () => {
+    const response = await postFinance({
+      type: "expense",
+      category: "fuel",
+      date: "2026-11-27",
+      amountUah: "1234,56",
+      paymentForm: "F3",
+      description: null,
+      fuelLiters: "120,5",
+      fuelStationName: "WOG",
+    });
+    expect(response.status).toBe(201);
+    const { transaction } = await response.json();
+    expect(transaction).toMatchObject({
+      amountUah: 1234.56,
+      fuelLiters: 120.5,
+      fuelPricePerLiter: 10.25,
+    });
+
+    const stored = await db.financialTransaction.findUniqueOrThrow({
+      where: { id: transaction.id },
+    });
+    expect(stored.amountUah).toBe(1234.56);
+
+    const edited = await patchFinance(transaction.id, { amountUah: "2000,00" });
+    expect(edited.status).toBe(200);
+    expect(
+      (
+        await db.financialTransaction.findUniqueOrThrow({
+          where: { id: transaction.id },
+        })
+      ).amountUah
+    ).toBe(2000);
+
+    const after = await getFinance("dateFrom=2026-11-27&dateTo=2026-11-27");
+    const afterBody = await after.json();
+    expect(afterBody.totals.expensesUah).toBe(2000);
+  });
 });

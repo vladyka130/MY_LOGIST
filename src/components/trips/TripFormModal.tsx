@@ -86,6 +86,7 @@ interface ExpenseLineState {
   key: string;
   id?: string;
   category: TripExpenseCategory;
+  date: string;
   amountUah: string;
   paymentForm: PaymentForm;
   fuelLiters: string;
@@ -135,6 +136,7 @@ function newExpenseLine(
   return {
     key: `line-${lineSequence}`,
     category,
+    date: "",
     amountUah: "",
     paymentForm: "F3",
     fuelLiters: "",
@@ -277,6 +279,7 @@ function newExpenseLineFromTrip(
   return {
     ...line,
     id: expense.id,
+    date: expense.date ?? "",
     amountUah: String(expense.amountUah),
     paymentForm: expense.paymentForm,
     fuelLiters: expense.fuelLiters === null ? "" : String(expense.fuelLiters),
@@ -321,6 +324,7 @@ function buildPayload(form: TripFormState): Record<string, unknown> {
     expenses: form.expenses.map((line) => ({
       id: line.id,
       category: line.category,
+      date: toText(line.date ?? ""),
       amountUah: toNumber(line.amountUah),
       paymentForm: line.paymentForm,
       fuelLiters: line.category === "fuel" ? toNumber(line.fuelLiters) : null,
@@ -1099,7 +1103,7 @@ export function TripFormModal({
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                         <Select
                           aria-label={`Категорія витрати ${index + 1}`}
                           options={EXPENSE_CATEGORY_OPTIONS}
@@ -1110,6 +1114,17 @@ export function TripFormModal({
                             })
                           }
                           error={expenseError(index, "category")}
+                        />
+                        <Input
+                          id={`trip-expense-${index}-date`}
+                          aria-label={`Дата витрати ${index + 1}`}
+                          type="date"
+                          value={line.date ?? ""}
+                          title="Порожня дата = дата початку рейса"
+                          onChange={(e) =>
+                            updateExpenseLine(index, { date: e.target.value })
+                          }
+                          error={expenseError(index, "date")}
                         />
                         <Input
                           id={`trip-expense-${index}-amountUah`}

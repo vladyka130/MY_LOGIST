@@ -269,8 +269,7 @@ function incomeTransactionData(
 function expenseTransactionData(
   expense: TripExpenseInput,
   context: { tripNumber: string; date: string; vehicleId: string; driverId: string }
-): ExpenseTransactionData {
-  const isFuel = expense.category === "fuel";
+): ExpenseTransactionData {  const isFuel = expense.category === "fuel";
   const liters =
     isFuel && expense.fuelLiters !== null && expense.fuelLiters !== undefined
       ? expense.fuelLiters
@@ -281,7 +280,7 @@ function expenseTransactionData(
   if (liters !== null) parts.push(`${formatDecimal(liters)} л`);
   parts.push(`рейс ${context.tripNumber}`);
   return {
-    date: context.date,
+    date: expense.date ?? context.date,
     type: "expense",
     category: expense.category,
     amountUah: roundMoney(expense.amountUah),
@@ -660,6 +659,7 @@ export async function updateTrip(
     isManagedExpense
   );
   const managedIds = new Set(managedExpenses.map((t) => t.id));
+  const managedById = new Map(managedExpenses.map((t) => [t.id, t]));
   const expenseContext = {
     tripNumber: existing.tripNumber,
     date: data.startDate,
@@ -668,7 +668,13 @@ export async function updateTrip(
   };
   const keptIds = new Set<string>();
   for (const expense of data.expenses) {
-    const expenseData = expenseTransactionData(expense, expenseContext);
+    const previous = expense.id ? managedById.get(expense.id) : undefined;
+    const expenseData = expenseTransactionData(expense, {
+      ...expenseContext,
+      // Дата вже збереженої витрати належить запису в «Фінансах», а не формі
+      // рейса: інакше редагування рейса переносило б заправку в інший місяць.
+      date: expense.date ?? previous?.date ?? data.startDate,
+    });
     if (expense.id) {
       if (!managedIds.has(expense.id)) {
         throw new TripDomainError(
@@ -726,7 +732,7 @@ export async function updateTrip(
     date: settlementDate,
   });
 
-  const trip = await db.trip.update({
+  await db.trip.update({
     where: { id: existing.id },
     data: {
       ...tripAccountingFields(data, finance),
@@ -758,7 +764,10 @@ export async function updateTrip(
     });
   }
 
-  return trip;
+  // Підсумки рейса — за фактичними записами (реєстр «Фінанси» + нарахування),
+  // інакше ремонти в дорозі зникають з totalExpensesUah/netProfitUah після
+  // будь-якого редагування форми рейса.
+  return recalculateTripFinance(db, existing.id);
 }
 
 async function loadTripOptions(
@@ -887,6 +896,7 @@ function toTripListItem(
     expenses: financialTransactions.map((t) => ({
       id: t.id,
       category: t.category as TripExpenseCategory,
+      date: t.date,
       amountUah: t.amountUah,
       paymentForm: t.paymentForm as PaymentForm,
       fuelLiters: t.fuelLiters,
@@ -1036,13 +1046,13 @@ function summarizeTripFinance(
 }
 
 /**
- * Перераховує totalExpensesUah та netProfitUah рейса за фактичними
- * транзакціями й нарахуваннями (після додавання витрати чи ремонту в дорозі).
+ * Фактичні підсумки рейса за реєстром (без запису в БД) — для звірки та
+ * одноразового перерахунку історичних рейсів.
  */
-export async function recalculateTripFinance(
+export async function computeTripTotals(
   db: Prisma.TransactionClient,
   tripId: string
-): Promise<Trip> {
+): Promise<Pick<Trip, "totalExpensesUah" | "netProfitUah">> {
   const trip = await db.trip.findUnique({ where: { id: tripId } });
   if (!trip) {
     throw new TripDomainError(404, "Рейс не знайдено");
@@ -1052,13 +1062,22 @@ export async function recalculateTripFinance(
     db.driverPayout.findMany({ where: { tripId } }),
   ]);
   const finance = summarizeTripFinance(trip, transactions, payouts);
-  return db.trip.update({
-    where: { id: tripId },
-    data: {
-      totalExpensesUah: finance.totalExpensesUah,
-      netProfitUah: finance.netProfitUah,
-    },
-  });
+  return {
+    totalExpensesUah: finance.totalExpensesUah,
+    netProfitUah: finance.netProfitUah,
+  };
+}
+
+/**
+ * Перераховує totalExpensesUah та netProfitUah рейса за фактичними
+ * транзакціями й нарахуваннями (після додавання витрати чи ремонту в дорозі).
+ */
+export async function recalculateTripFinance(
+  db: Prisma.TransactionClient,
+  tripId: string
+): Promise<Trip> {
+  const totals = await computeTripTotals(db, tripId);
+  return db.trip.update({ where: { id: tripId }, data: totals });
 }
 
 /** Повна картка аудиту рейса: витрати, нарахування, ремонти, розшифровка прибутку. */

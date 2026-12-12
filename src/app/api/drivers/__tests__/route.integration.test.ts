@@ -258,4 +258,117 @@ describe("T13 (інтеграція, ізольована БД): /api/drivers/[i
     expect(body.fieldErrors.amountUah).toBe("Сума має бути більшою за 0");
     expect(await db.driverPayout.count()).toBe(1);
   });
+
+  it("AC04: settle закриває лише невиплачені нарахування обраного періоду", async () => {
+    await postPayout({
+      date: "2026-10-05",
+      payoutType: "salary",
+      amountUah: 4000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+    await postPayout({
+      date: "2026-10-20",
+      payoutType: "per_diem",
+      amountUah: 1500,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+    await postPayout({
+      date: "2026-12-05",
+      payoutType: "bonus",
+      amountUah: 2000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+
+    const october = await patchPayouts({
+      action: "settle",
+      paymentForm: "F2",
+      dateFrom: "2026-10-01",
+      dateTo: "2026-10-31",
+    });
+    expect(october.status).toBe(200);
+    expect(await october.json()).toEqual({ updatedCount: 2 });
+
+    expect(
+      (
+        await db.driverPayout.findMany({
+          where: { date: { gte: "2026-12-01" } },
+        })
+      ).every((p) => !p.isPaid)
+    ).toBe(true);
+    expect(await db.financialTransaction.count()).toBe(2);
+    expect(
+      (await db.financialTransaction.aggregate({ _sum: { amountUah: true } }))
+        ._sum.amountUah
+    ).toBe(5500);
+    expect(
+      await db.driverPayout.count({
+        where: { isPaid: true, paymentForm: "F2" },
+      })
+    ).toBe(2);
+
+    // Решта боргу закривається лише коли період не обмежено
+    const rest = await patchPayouts({ action: "settle", paymentForm: "F3" });
+    expect(await rest.json()).toEqual({ updatedCount: 1 });
+    expect(await db.driverPayout.count({ where: { isPaid: false } })).toBe(0);
+    expect(await db.financialTransaction.count()).toBe(3);
+  });
+
+  it("AC04: settle не чіпає нарахування поза періодом навіть без дати «до»", async () => {
+    await postPayout({
+      date: "2026-09-10",
+      payoutType: "salary",
+      amountUah: 3000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+    await postPayout({
+      date: "2026-11-10",
+      payoutType: "salary",
+      amountUah: 7000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+
+    const response = await patchPayouts({
+      action: "settle",
+      paymentForm: "F3",
+      dateFrom: "2026-11-01",
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ updatedCount: 1 });
+
+    const payouts = await db.driverPayout.findMany({
+      orderBy: { date: "asc" },
+    });
+    expect(payouts.map((p) => p.isPaid)).toEqual([false, true]);
+  });
+
+  it("AC04: mark_paid вимагає payoutId і інакше не виплачує нічого", async () => {
+    await postPayout({
+      date: "2026-12-05",
+      payoutType: "salary",
+      amountUah: 15000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+
+    const response = await patchPayouts({ action: "mark_paid", paymentForm: "F3" });
+    expect(response.status).toBe(400);
+    expect(await db.driverPayout.count({ where: { isPaid: true } })).toBe(0);
+    expect(await db.financialTransaction.count()).toBe(0);
+  });
+
+  it("AC04: settle з перевернутим періодом (від > до) повертає 400", async () => {
+    const response = await patchPayouts({
+      action: "settle",
+      paymentForm: "F3",
+      dateFrom: "2026-10-31",
+      dateTo: "2026-10-01",
+    });
+    expect(response.status).toBe(400);
+    expect(await db.driverPayout.count({ where: { isPaid: true } })).toBe(0);
+  });
 });

@@ -200,16 +200,27 @@ export default function DriverDetailPage() {
         body: JSON.stringify({
           action: "settle",
           paymentForm: settleForm,
+          ...(dateFrom ? { dateFrom } : {}),
+          ...(dateTo ? { dateTo } : {}),
         }),
       });
       if (!res.ok) {
-        showToast("Не вдалося зафіксувати виплату", "error");
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        showToast(
+          data.error ?? "Не вдалося зафіксувати виплату",
+          "error"
+        );
         return;
       }
+      const body = (await res.json().catch(() => null)) as {
+        updatedCount?: number;
+      } | null;
       setSettleModalOpen(false);
       showToast(
-        `Виплату проведено (${settleForm}) — борг перед водієм обнулено`,
-        "success"
+        body?.updatedCount
+          ? `Виплату проведено (${settleForm}) — закрито нарахувань: ${body.updatedCount}`
+          : "Невиплачених нарахувань за обраний період немає",
+        body?.updatedCount ? "success" : "info"
       );
       await fetchDriver();
     } catch {
@@ -218,6 +229,16 @@ export default function DriverDetailPage() {
       setIsSettling(false);
     }
   }
+
+  // Кнопка «Виплатити залишок» показує борг за фільтром періоду, тому й
+  // виплата має закривати нарахування того самого періоду.
+  const settleablePayouts =
+    driver?.payouts.filter((p) => !p.isPaid && p.payoutType !== "deduction") ??
+    [];
+  const settlePeriodLabel =
+    dateFrom || dateTo
+      ? `${dateFrom || "найдавнішого"} — ${dateTo || "сьогодні"}`
+      : "всього періоду";
 
   // notFound() має викликатися під час рендеру, а не в async-функції:
   // інакше помилка стає unhandled rejection і 404-сторінка не показується.
@@ -576,7 +597,7 @@ export default function DriverDetailPage() {
         isOpen={settleModalOpen}
         onClose={() => setSettleModalOpen(false)}
         title="Підтвердити виплату залишку"
-        subtitle="Усі невиплачені нарахування буде позначено як виплачені та записано у «Фінанси»"
+        subtitle={`Усі невиплачені нарахування за ${settlePeriodLabel} буде позначено як виплачені та записано у «Фінанси»`}
         maxWidth="sm"
       >
         <div className="space-y-4">
@@ -586,6 +607,12 @@ export default function DriverDetailPage() {
               {balance ? formatPlainUah(balance.balanceDueUah) : "0 ₴"}
             </span>
           </div>
+
+          <p className="text-xs text-[#7A7469] tabular-nums">
+            {settleablePayouts.length > 0
+              ? `Буде закрито нарахувань: ${settleablePayouts.length}. Інші періоди залишаться боргом.`
+              : "У обраному періоді невиплачених нарахувань немає."}
+          </p>
 
           <Select
             label="Форма виплати"
