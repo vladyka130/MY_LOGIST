@@ -18,6 +18,27 @@ describe("T07: Шифрування AES-256-GCM та валідатори нал
     expect(() => decryptAes256Gcm(tampered)).toThrow();
   });
 
+  it("відхиляє битий формат шифротексту до виклику crypto", () => {
+    const encrypted = encryptAes256Gcm("salt123:hash456");
+    const [iv, tag, data] = encrypted.split(":");
+
+    expect(() => decryptAes256Gcm(`${iv?.slice(0, 20)}:${tag}:${data}`)).toThrow(
+      "Некоректний формат зашифрованих даних"
+    );
+    expect(() => decryptAes256Gcm(`${iv}:${tag?.slice(0, 20)}:${data}`)).toThrow(
+      "Некоректний формат зашифрованих даних"
+    );
+    expect(() => decryptAes256Gcm(`${iv}:${tag}:`)).toThrow(
+      "Некоректний формат зашифрованих даних"
+    );
+    expect(() => decryptAes256Gcm(`${iv}:${tag}:zzzz`)).toThrow(
+      "Некоректний формат зашифрованих даних"
+    );
+    expect(() => decryptAes256Gcm("не-три-частини")).toThrow(
+      "Некоректний формат зашифрованих даних"
+    );
+  });
+
   it("валідує налаштування Ф1/Ф2/Ф3 та створення замовника", () => {
     expect(
       appSettingsUpdateSchema.safeParse({

@@ -6,15 +6,26 @@ export interface SessionPayload {
   exp: number;
 }
 
+const PLACEHOLDER_SESSION_SECRET =
+  "replace-with-strong-random-session-secret-in-local-env";
+const DEV_FALLBACK_SECRET = "dev-only-my-logist-session-secret-key";
+const MIN_SECRET_LENGTH = 32;
+
 function getSessionSecret(): string {
-  const secret = process.env.SESSION_SECRET;
-  if (secret && secret.length >= 16) {
+  const secret = process.env.SESSION_SECRET?.trim() ?? "";
+  if (
+    secret &&
+    secret !== PLACEHOLDER_SESSION_SECRET &&
+    secret.length >= MIN_SECRET_LENGTH
+  ) {
     return secret;
   }
   if (process.env.NODE_ENV === "production") {
-    throw new Error("SESSION_SECRET must be set in production");
+    throw new Error(
+      "SESSION_SECRET має бути випадковим рядком щонайменше 32 символи (див. scripts/init-env.mjs)"
+    );
   }
-  return "dev-only-my-logist-session-secret-key";
+  return DEV_FALLBACK_SECRET;
 }
 
 function toBase64Url(bytes: Uint8Array): string {
