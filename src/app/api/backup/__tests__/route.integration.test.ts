@@ -263,6 +263,72 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
     expect(settings.authPasswordHash).toBe(ORIGINAL_HASH);
   });
 
+  it("AC06: копія невідомої версії відхиляється (400) з поясненням", async () => {
+    const backup = await exportBackup();
+    const response = await POST_RESTORE(
+      new Request(RESTORE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...backup, version: "2.0" }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error:
+        "Формат резервної копії не підтримується: знайдено версію 2.0, застосунок відновлює 1.0",
+    });
+    expect(await db.trip.count()).toBe(1);
+    expect(await db.vehicle.count()).toBe(1);
+  });
+
+  it("AC06: копія з посиланням на відсутній запис відхиляється до очищення БД (400)", async () => {
+    const backup = await exportBackup();
+    const entities = backup.entities as { vehicles: unknown[] };
+    entities.vehicles = [];
+
+    const response = await POST_RESTORE(
+      new Request(RESTORE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(backup),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.error).toContain("посилається на відсутні записи");
+    expect(body.error).toContain("Відновлення скасовано, база не змінена");
+    expect(await db.trip.count()).toBe(1);
+    expect(await db.vehicle.count()).toBe(1);
+    expect(await db.financialTransaction.count()).toBe(2);
+  });
+
+  it("AC06: копія з некоректними полями сутностей відхиляється (400)", async () => {
+    const backup = await exportBackup();
+    const entities = backup.entities as {
+      trips: Array<Record<string, unknown>>;
+    };
+    entities.trips = entities.trips.map((trip) => ({
+      ...trip,
+      startDate: "20.11.2026",
+    }));
+
+    const response = await POST_RESTORE(
+      new Request(RESTORE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(backup),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "Файл резервної копії має некоректний формат",
+    });
+    expect(await db.trip.count()).toBe(1);
+  });
+
   it("AC06: файл із некоректним форматом відхиляється (400)", async () => {
     const response = await POST_RESTORE(
       new Request(RESTORE_URL, {
