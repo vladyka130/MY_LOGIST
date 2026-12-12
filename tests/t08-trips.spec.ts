@@ -296,7 +296,7 @@ test.describe("T08: Модуль «Рейси» (/trips), авторозраху
     await expect(row.getByText("Збитковий рейс")).toBeVisible();
 
     const trip = await prisma.trip.findFirstOrThrow({
-      where: { origin: "Житомир" },
+      where: { origin: "Житомир", vehicleId },
     });
     expect(trip.netProfitUah).toBe(-5000);
 
@@ -329,7 +329,7 @@ test.describe("T08: Модуль «Рейси» (/trips), авторозраху
 
     await page.getByLabel("Фільтр тягача").selectOption(vehicleId);
     const tripBefore = await prisma.trip.findFirstOrThrow({
-      where: { origin: "Київ" },
+      where: { origin: "Київ", vehicleId },
     });
     const row = page.getByRole("row", { name: /Київ → Львів/ });
     await row.getByRole("button", { name: "Редагувати" }).click();
@@ -355,7 +355,7 @@ test.describe("T08: Модуль «Рейси» (/trips), авторозраху
     await expect(row.getByText("34 300 ₴")).toBeVisible();
 
     const tripAfter = await prisma.trip.findFirstOrThrow({
-      where: { origin: "Київ" },
+      where: { origin: "Київ", vehicleId },
     });
     expect(tripAfter.tripNumber).toBe(tripBefore.tripNumber);
     expect(tripAfter.netProfitUah).toBe(34300);
