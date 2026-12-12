@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { Archive, Edit3, Plus, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -99,7 +105,13 @@ export default function FleetPage() {
   );
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const requestIdRef = useRef(0);
+
+  // Відповіді на два запити можуть дійти не в порядку видання (перерахунок
+  // після архівації та перемикання «Показувати архівні»), тому список
+  // приймає лише відповідь найсвіжшого запиту.
   const fetchVehicles = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setLoadError(null);
     try {
@@ -110,11 +122,13 @@ export default function FleetPage() {
         throw new Error("Помилка завантаження списку ТЗ");
       }
       const data = (await res.json()) as { vehicles: VehicleListItem[] };
-      setVehicles(data.vehicles);
+      if (requestId === requestIdRef.current) setVehicles(data.vehicles);
     } catch {
-      setLoadError("Не вдалося завантажити дані автопарку. Спробуйте ще раз.");
+      if (requestId === requestIdRef.current) {
+        setLoadError("Не вдалося завантажити дані автопарку. Спробуйте ще раз.");
+      }
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) setIsLoading(false);
     }
   }, [includeArchived]);
 
