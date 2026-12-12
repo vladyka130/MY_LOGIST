@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
+import { addDaysToIsoDate, isoDateTodayKyiv } from "../src/lib/dates";
+import { isoToUaDate } from "../src/lib/formatters";
+
+// Фікстура живого рейса: виїзд відносний, щоб борг завше показував «Очікує».
+const startIso = addDaysToIsoDate(isoDateTodayKyiv(), -5);
+const endIso = addDaysToIsoDate(startIso, 1);
+const paidIso = addDaysToIsoDate(startIso, 4);
 
 const OWNER_PASSWORD = process.env.OWNER_INITIAL_PASSWORD ?? "admin1234";
 
@@ -90,8 +97,8 @@ test.describe("T10: Картка детального аудиту рейса (/
     await expect(dialog.getByLabel("Форма оплати")).toHaveValue("F2");
     await dialog.getByLabel("Точка А (звідки)").fill("Суми");
     await dialog.getByLabel("Точка Б (куди)").fill("Херсон");
-    await dialog.getByLabel("Дата виїзду").fill("2026-12-01");
-    await dialog.getByLabel("Дата повернення").fill("2026-12-02");
+    await dialog.getByLabel("Дата виїзду").fill(startIso);
+    await dialog.getByLabel("Дата повернення").fill(endIso);
     await dialog.getByLabel("Днів у відрядженні").fill("2");
     await dialog.getByLabel("Кілометраж з вантажем").fill("540");
     await dialog.getByLabel("Опис вантажу").fill("Пшениця, 22,5 т");
@@ -254,7 +261,7 @@ test.describe("T10: Картка детального аудиту рейса (/
     await expect(
       dialog.getByRole("heading", { name: "Позначити рейс як оплачений" })
     ).toBeVisible();
-    await dialog.getByLabel("Дата оплати").fill("2026-12-05");
+    await dialog.getByLabel("Дата оплати").fill(paidIso);
     await dialog.getByRole("button", { name: "Підтвердити оплату" }).click();
 
     await expect(
@@ -264,7 +271,7 @@ test.describe("T10: Картка детального аудиту рейса (/
       "Оплачено"
     );
     await expect(page.getByText("Дата оплати")).toBeVisible();
-    await expect(page.getByText("05.12.2026")).toBeVisible();
+    await expect(page.getByText(isoToUaDate(paidIso))).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Позначити як оплачений" })
     ).toHaveCount(0);
@@ -272,7 +279,7 @@ test.describe("T10: Картка детального аудиту рейса (/
     const stored = await prisma.trip.findUniqueOrThrow({
       where: { id: trip.id },
     });
-    expect(stored).toMatchObject({ paymentStatus: "paid", paidAt: "2026-12-05" });
+    expect(stored).toMatchObject({ paymentStatus: "paid", paidAt: paidIso });
     const income = await prisma.financialTransaction.findFirstOrThrow({
       where: { tripId: trip.id, type: "income" },
     });

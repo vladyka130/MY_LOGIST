@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { prisma } from "../src/lib/prisma";
+import { addDaysToIsoDate, isoDateTodayKyiv } from "../src/lib/dates";
 
 const OWNER_PASSWORD = process.env.OWNER_INITIAL_PASSWORD ?? "admin1234";
 
@@ -108,6 +109,10 @@ test.describe("T08: Модуль «Рейси» (/trips), авторозраху
       page.getByRole("heading", { name: "Модуль «Рейси»" }),
     ).toBeVisible();
 
+    // Дати прив'язані до «сьогодні»: заборгованість рейса має лишатися в
+    // стані «Очікує», а не перетворюватися на «Прострочено» довільною датою.
+    const startIso = addDaysToIsoDate(isoDateTodayKyiv(), -5);
+    const endIso = addDaysToIsoDate(startIso, 2);
     const dialog = await openCreateModal(page);
     await dialog.getByLabel("Транспортний засіб").selectOption(vehicleId);
     await dialog.getByLabel("Водій").selectOption(driverId);
@@ -115,8 +120,8 @@ test.describe("T08: Модуль «Рейси» (/trips), авторозраху
     await expect(dialog.getByLabel("Форма оплати")).toHaveValue("F1");
     await dialog.getByLabel("Точка А (звідки)").fill("Київ");
     await dialog.getByLabel("Точка Б (куди)").fill("Львів");
-    await dialog.getByLabel("Дата виїзду").fill("2026-12-01");
-    await dialog.getByLabel("Дата повернення").fill("2026-12-03");
+    await dialog.getByLabel("Дата виїзду").fill(startIso);
+    await dialog.getByLabel("Дата повернення").fill(endIso);
     await dialog.getByLabel("Днів у відрядженні").fill("3");
     await dialog.getByLabel("Кілометраж з вантажем").fill("400");
     await dialog.getByLabel("Кілометраж порожняком").fill("80");
@@ -161,7 +166,7 @@ test.describe("T08: Модуль «Рейси» (/trips), авторозраху
       include: { financialTransactions: true, driverPayouts: true },
     });
     expect(trip.tripNumber).toMatch(/^TR-2026-\d{4}$/);
-    expect(trip.paymentDueDate).toBe("2026-12-13");
+    expect(trip.paymentDueDate).toBe(addDaysToIsoDate(endIso, 10));
     expect(trip.paymentStatus).toBe("pending");
     expect(trip.taxRatePercent).toBe(20);
     expect(trip.weightDiffTons).toBe(-0.5);
