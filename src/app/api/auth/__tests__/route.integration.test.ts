@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { POST as POST_LOGIN } from "@/app/api/auth/login/route";
 import { hashPassword } from "@/lib/auth";
+import { LOGIN_RATE_LIMIT } from "@/lib/rate-limit";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 import {
   INTEGRATION_DATABASE_URL,
@@ -36,11 +37,15 @@ async function resetDatabase() {
   });
 }
 
-function postLogin(payload: unknown) {
+function postLogin(payload: unknown, ip?: string) {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+  };
+  if (ip) headers["x-forwarded-for"] = ip;
   return POST_LOGIN(
     new Request(BASE_URL, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers,
       body: JSON.stringify(payload),
     })
   );
@@ -104,5 +109,66 @@ describe("T13 (інтеграція, ізольована БД): /api/auth — �
     expect(await verifySessionToken(undefined)).toBeNull();
     expect(await verifySessionToken(null)).toBeNull();
     expect(await verifySessionToken("")).toBeNull();
+  });
+
+  it(
+    "SEC: серія невдалих входів блокує цю IP і не чіпає сусідню",
+    async () => {
+      const ip = "203.0.113.50";
+      let lastStatus = 0;
+      for (let i = 0; i < LOGIN_RATE_LIMIT; i++) {
+        lastStatus = (await postLogin({ password: "wrong-password" }, ip)).status;
+      }
+      expect(lastStatus).toBe(429);
+
+      const locked = await postLogin({ password: OWNER_PASSWORD }, ip);
+      expect(locked.status).toBe(429);
+      expect(locked.headers.get("retry-after")).not.toBeNull();
+      expect((await locked.json()).error).toContain(
+        "Забагато невдалих спроб входу"
+      );
+      expect(locked.headers.get("set-cookie")).toBeNull();
+
+      const neighbour = await postLogin(
+        { password: OWNER_PASSWORD },
+        "203.0.113.51"
+      );
+      expect(neighbour.status).toBe(200);
+    },
+    60_000
+  );
+
+  it(
+    "SEC: успішний вхід обнуляє лічильник невдалих спроб",
+    async () => {
+      const ip = "203.0.113.60";
+      for (let i = 0; i < LOGIN_RATE_LIMIT - 1; i++) {
+        expect((await postLogin({ password: "wrong-password" }, ip)).status).toBe(
+          401
+        );
+      }
+      expect((await postLogin({ password: OWNER_PASSWORD }, ip)).status).toBe(
+        200
+      );
+
+      let lastStatus = 0;
+      for (let i = 0; i < LOGIN_RATE_LIMIT - 1; i++) {
+        lastStatus = (await postLogin({ password: "wrong-password" }, ip)).status;
+      }
+      expect(lastStatus).toBe(401);
+    },
+    60_000
+  );
+
+  it("SEC: тіло входу понад міру відхиляється без 500", async () => {
+    const request = new Request(BASE_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ password: "y".repeat(20 * 1024) }),
+    });
+
+    const response = await POST_LOGIN(request);
+    expect(response.status).toBe(413);
+    expect((await response.json()).error).toBe("Запит завеликий для входу");
   });
 });
