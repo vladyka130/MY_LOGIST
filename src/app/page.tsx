@@ -22,7 +22,10 @@ import {
   TableRowsSkeleton,
   useToast,
 } from "@/components/ui";
-import { FINANCE_CATEGORY_LABELS } from "@/lib/finance-labels";
+import {
+  FINANCE_CATEGORY_LABELS,
+  paymentFormDescription,
+} from "@/lib/finance-labels";
 import {
   formatNumberSpaces,
   formatPlainUah,
@@ -30,18 +33,11 @@ import {
   isoToUaDate,
   paymentFormLabel,
 } from "@/lib/formatters";
-import { isoDateTodayUtc } from "@/lib/dates";
+import { isoDateTodayKyiv } from "@/lib/dates";
 import type { PaymentForm, TransactionCategory } from "@/types/models";
 import type { DashboardResponse } from "@/types/dashboard";
 
-const PAYMENT_FORM_ROWS: ReadonlyArray<{
-  code: PaymentForm;
-  title: string;
-}> = [
-  { code: "F1", title: "Ф1 — Безготівка з ПДВ (20%)" },
-  { code: "F2", title: "Ф2 — ФОП єдиний податок (5%)" },
-  { code: "F3", title: "Ф3 — Прямий розрахунок (0%)" },
-];
+const PAYMENT_FORM_CODES: ReadonlyArray<PaymentForm> = ["F1", "F2", "F3"];
 
 const EXPENSE_BAR_COLORS: ReadonlyArray<string> = [
   "bg-[#3B5E58]",
@@ -90,7 +86,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const { showToast } = useToast();
 
-  const today = isoDateTodayUtc();
+  const today = isoDateTodayKyiv();
   const [periodFrom, setPeriodFrom] = useState(`${today.slice(0, 8)}01`);
   const [periodTo, setPeriodTo] = useState(today);
 
@@ -325,21 +321,24 @@ export default function DashboardPage() {
                   </div>
 
                   <div className="space-y-2.5">
-                    {PAYMENT_FORM_ROWS.map((row) => {
-                      const breakdown = data.byPaymentForm[row.code];
+                    {PAYMENT_FORM_CODES.map((code) => {
+                      const breakdown = data.byPaymentForm[code];
                       return (
                         <div
-                          key={row.code}
+                          key={code}
                           className="p-3 rounded-xl elev-base flex items-center justify-between gap-2"
-                          data-testid={`dashboard-form-${row.code.toLowerCase()}`}
+                          data-testid={`dashboard-form-${code.toLowerCase()}`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <Badge variant={row.code.toLowerCase() as "f1" | "f2" | "f3"}>
-                              {paymentFormLabel(row.code)}
+                            <Badge variant={code.toLowerCase() as "f1" | "f2" | "f3"}>
+                              {paymentFormLabel(code)}
                             </Badge>
                             <div className="min-w-0">
                               <div className="text-xs font-bold text-[#262522] truncate">
-                                {row.title}
+                                {paymentFormDescription(
+                                  code,
+                                  data.options.taxRates,
+                                )}
                               </div>
                               <div className="text-xs text-[#5C5850] tabular-nums">
                                 Отримано:{" "}

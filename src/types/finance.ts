@@ -84,6 +84,8 @@ export interface FinanceOptions {
   vehicles: FinanceVehicleOption[];
   drivers: FinanceDriverOption[];
   counterparties: FinanceCounterpartyOption[];
+  /** Ставки податків з AppSettings — підписи форм оплати мають показувати їх. */
+  taxRates: Record<PaymentForm, number>;
 }
 
 export interface FinanceListResponse {

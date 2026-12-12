@@ -14,7 +14,8 @@ import type {
   TransactionType,
 } from "@/types/models";
 import { roundMoney } from "./calculations";
-import { isoDateTodayUtc } from "./dates";
+import { isoDateTodayKyiv } from "./dates";
+import { loadTaxRates } from "./trips-service";
 
 export class FinanceDomainError extends Error {
   readonly status: number;
@@ -83,7 +84,7 @@ export function buildFinanceWhere(
 }
 
 export async function listFinance(db: FinanceDb, query: FinanceListQuery) {
-  const [rows, vehicles, drivers, counterparties] = await Promise.all([
+  const [rows, vehicles, drivers, counterparties, taxRates] = await Promise.all([
     db.financialTransaction.findMany({
       where: buildFinanceWhere(query),
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
@@ -106,6 +107,7 @@ export async function listFinance(db: FinanceDb, query: FinanceListQuery) {
       orderBy: { name: "asc" },
       select: { id: true, name: true, isArchived: true },
     }),
+    loadTaxRates(db),
   ]);
 
   let incomeCompletedUah = 0;
@@ -166,8 +168,8 @@ export async function listFinance(db: FinanceDb, query: FinanceListQuery) {
       receivablesCount,
       expensesCount,
     },
-    options: { vehicles, drivers, counterparties },
-    today: isoDateTodayUtc(),
+    options: { vehicles, drivers, counterparties, taxRates },
+    today: isoDateTodayKyiv(),
   };
 }
 

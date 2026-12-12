@@ -635,4 +635,16 @@ describe("T11 (інтеграція, ізольована БД): /api/finance", 
     const afterBody = await after.json();
     expect(afterBody.totals.expensesUah).toBe(2000);
   });
+
+  it("AC05: /api/finance віддає ставки податків з налаштувань для підписів форм", async () => {
+    await db.appSettings.update({
+      where: { id: "singleton" },
+      data: { taxRateF1Percent: 7, taxRateF2Percent: 4.5 },
+    });
+
+    const response = await GET(new Request(BASE_URL));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.options.taxRates).toEqual({ F1: 7, F2: 4.5, F3: 0 });
+  });
 });

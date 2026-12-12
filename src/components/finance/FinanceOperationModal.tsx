@@ -7,6 +7,7 @@ import {
   financeTransactionCreateSchema,
   financeTransactionUpdateSchema,
 } from "@/lib/validators";
+import { paymentFormOptions as buildPaymentFormOptions } from "@/lib/finance-labels";
 import type { PaymentForm } from "@/types/models";
 import type {
   FinanceOptions,
@@ -23,12 +24,6 @@ const EXPENSE_CATEGORY_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: "parking", label: "Стоянка" },
   { value: "toll", label: "Проїзд" },
   { value: "other", label: "Інша витрата" },
-];
-
-const PAYMENT_FORM_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: "F1", label: "Ф1 — з ПДВ (20%)" },
-  { value: "F2", label: "Ф2 — без ПДВ (5%)" },
-  { value: "F3", label: "Ф3 — готівка" },
 ];
 
 function toReferenceOptions<T extends { id: string; isArchived: boolean }>(
@@ -66,6 +61,7 @@ export function FinanceOperationModal({
   today,
   onSaved,
 }: FinanceOperationModalProps) {
+  const paymentFormChoices = buildPaymentFormOptions(options.taxRates);
   const [type, setType] = useState<"income" | "expense">(
     editing?.type ?? "expense",
   );
@@ -303,7 +299,7 @@ export function FinanceOperationModal({
 
         <Select
           label="Форма оплати"
-          options={PAYMENT_FORM_OPTIONS}
+          options={paymentFormChoices}
           value={paymentForm}
           onChange={(e) => setPaymentForm(e.target.value as PaymentForm)}
           error={fieldErrors.paymentForm}

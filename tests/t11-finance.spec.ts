@@ -375,4 +375,48 @@ test.describe("T11: Модуль «Фінанси» (/finance): журнал Ф1
       })
     ).toBe(0);
   });
+
+  test("T11 (AC05): підписи форм оплати у модалці відповідають ставкам із налаштувань", async ({
+    page,
+  }) => {
+    await loginAsOwner(page);
+    await page.goto("/finance");
+
+    const settings = await prisma.appSettings.findUniqueOrThrow({
+      where: { id: "singleton" },
+    });
+    const response = await page.request.get("/api/finance");
+    expect(response.ok()).toBeTruthy();
+    const { options } = await response.json();
+    expect(options.taxRates).toEqual({
+      F1: settings.taxRateF1Percent,
+      F2: settings.taxRateF2Percent,
+      F3: settings.taxRateF3Percent,
+    });
+
+    await page
+      .locator("header")
+      .getByRole("button", { name: "Додати операцію" })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const labels = await dialog
+      .getByLabel("Форма оплати")
+      .locator("option")
+      .allInnerTexts();
+
+    expect(labels).toEqual(
+      (["F1", "F2", "F3"] as const).map((form) => {
+        const rate = options.taxRates[form] as number;
+        const title =
+          form === "F1"
+            ? "Ф1 — з ПДВ"
+            : form === "F2"
+              ? "Ф2 — без ПДВ"
+              : "Ф3 — готівка";
+        return `${title} (${Number.isInteger(rate) ? rate : String(rate).replace(".", ",")}%)`;
+      })
+    );
+    await dialog.getByRole("button", { name: "Скасувати" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 });

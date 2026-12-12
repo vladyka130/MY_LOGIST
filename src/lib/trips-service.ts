@@ -21,7 +21,7 @@ import {
   type TaxRates,
   type TripFinanceSummary,
 } from "./calculations";
-import { addDaysToIsoDate, isoDateTodayUtc } from "./dates";
+import { addDaysToIsoDate, isoDateTodayKyiv } from "./dates";
 import { formatNumberSpaces, isoToUaDate } from "./formatters";
 import type {
   TripExpenseCreateInput,
@@ -104,7 +104,9 @@ interface TripLinkedIds {
   counterpartyId: string;
 }
 
-async function loadTaxRates(db: Prisma.TransactionClient): Promise<TaxRates> {
+export async function loadTaxRates(
+  db: Prisma.TransactionClient
+): Promise<TaxRates> {
   const settings = await db.appSettings.findUnique({
     where: { id: "singleton" },
   });
@@ -915,7 +917,7 @@ export async function listTrips(
   db: Prisma.TransactionClient,
   query: TripListQuery
 ): Promise<TripsListResponse> {
-  const today = isoDateTodayUtc();
+  const today = isoDateTodayKyiv();
   const [rows, options] = await Promise.all([
     db.trip.findMany({
       where: buildTripListWhere(query, today),
@@ -1180,7 +1182,7 @@ export async function getTripDetail(
       ),
     },
     options: await loadTripOptions(db),
-    today: isoDateTodayUtc(),
+    today: isoDateTodayKyiv(),
   };
 }
 

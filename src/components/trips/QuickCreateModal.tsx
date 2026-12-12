@@ -2,6 +2,7 @@
 
 import React, { useState, type FormEvent } from "react";
 import { Button, Input, Modal, Select, type SelectOption } from "@/components/ui";
+import { paymentFormOptions as buildPaymentFormOptions } from "@/lib/finance-labels";
 import type { PaymentForm, SalaryScheme } from "@/types/models";
 import type {
   TripSelectCounterparty,
@@ -18,6 +19,7 @@ export type QuickCreatedItem =
 
 export interface QuickCreateModalProps {
   kind: QuickCreateKind;
+  taxRates: Record<PaymentForm, number>;
   onClose: () => void;
   onCreated: (item: QuickCreatedItem) => void;
 }
@@ -50,12 +52,6 @@ const SALARY_SCHEME_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: "percent_freight", label: "Відсоток від фрахту" },
   { value: "per_km", label: "За кілометр" },
   { value: "fixed_trip", label: "Фіксована сума за рейс" },
-];
-
-const PAYMENT_FORM_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: "F1", label: "Ф1 — з ПДВ (20%)" },
-  { value: "F2", label: "Ф2 — без ПДВ (5%)" },
-  { value: "F3", label: "Ф3 — готівка" },
 ];
 
 interface VehicleFormState {
@@ -208,9 +204,11 @@ function mapCreated(kind: QuickCreateKind, body: unknown): QuickCreatedItem {
 
 export function QuickCreateModal({
   kind,
+  taxRates,
   onClose,
   onCreated,
 }: QuickCreateModalProps) {
+  const paymentFormChoices = buildPaymentFormOptions(taxRates);
   const [state, setState] = useState<QuickCreateFormState>(() =>
     emptyState(kind),
   );
@@ -488,7 +486,7 @@ export function QuickCreateModal({
             <Select
               id="quick-counterparty-defaultPaymentForm"
               label="Типова форма оплати"
-              options={PAYMENT_FORM_OPTIONS}
+              options={paymentFormChoices}
               value={state.defaultPaymentForm}
               onChange={(e) =>
                 setField("defaultPaymentForm", e.target.value as PaymentForm)

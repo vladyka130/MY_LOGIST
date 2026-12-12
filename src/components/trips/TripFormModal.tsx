@@ -22,6 +22,7 @@ import {
   type QuickCreatedItem,
 } from "@/components/trips/QuickCreateModal";
 import { calculateTripFinance, calculateWeightDiff } from "@/lib/calculations";
+import { paymentFormOptions as buildPaymentFormOptions } from "@/lib/finance-labels";
 import {
   formatNumberSpaces,
   formatPlainUah,
@@ -66,12 +67,6 @@ const EXPENSE_CATEGORY_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: "parking", label: "Стоянка" },
   { value: "toll", label: "Проїзд" },
   { value: "other", label: "Інше" },
-];
-
-const PAYMENT_FORM_OPTIONS: ReadonlyArray<SelectOption> = [
-  { value: "F1", label: "Ф1 — з ПДВ (20%)" },
-  { value: "F2", label: "Ф2 — без ПДВ (5%)" },
-  { value: "F3", label: "Ф3 — готівка" },
 ];
 
 const CURRENCY_OPTIONS: ReadonlyArray<SelectOption> = [
@@ -408,6 +403,7 @@ export function TripFormModal({
   const [isSaving, setIsSaving] = useState(false);
   const [localOptions, setLocalOptions] = useState<TripOptions>(options);
   const [quickCreate, setQuickCreate] = useState<QuickCreateKind | null>(null);
+  const paymentFormChoices = buildPaymentFormOptions(options.taxRates);
 
   useEffect(() => {
     if (editing) return;
@@ -1032,7 +1028,7 @@ export function TripFormModal({
                   label="Форма оплати"
                   required
                   placeholder="Оберіть форму оплати"
-                  options={PAYMENT_FORM_OPTIONS}
+                  options={paymentFormChoices}
                   value={form.paymentForm}
                   onChange={(e) =>
                     setField("paymentForm", e.target.value as "" | PaymentForm)
@@ -1311,6 +1307,7 @@ export function TripFormModal({
       {quickCreate ? (
         <QuickCreateModal
           kind={quickCreate}
+          taxRates={options.taxRates}
           onClose={() => setQuickCreate(null)}
           onCreated={(item) => handleQuickCreated(item, quickCreate)}
         />
