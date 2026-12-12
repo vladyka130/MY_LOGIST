@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { decryptAes256Gcm } from "@/lib/crypto";
+import {
+  BACKUP_MAX_JSON_BODY_BYTES,
+  BodyTooLargeError,
+  InvalidJsonBodyError,
+  readJsonBody,
+} from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 
 /** Формат файлу резервної копії, який цей застосунок уміє відновлювати. */
@@ -255,7 +261,27 @@ function collectDuplicateIds(entities: BackupEntities): string[] {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as unknown;
+    let body: unknown;
+    try {
+      body = await readJsonBody(request, BACKUP_MAX_JSON_BODY_BYTES);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) {
+        return NextResponse.json(
+          {
+            error:
+              "Резервна копія завелика для відновлення. Перевірте, що це файл .json із цього застосунку.",
+          },
+          { status: 413 }
+        );
+      }
+      if (error instanceof InvalidJsonBodyError) {
+        return NextResponse.json(
+          { error: "Файл резервної копії має некоректний формат" },
+          { status: 400 }
+        );
+      }
+      throw error;
+    }
     const declaredVersion =
       typeof body === "object" && body !== null
         ? (body as { version?: unknown }).version

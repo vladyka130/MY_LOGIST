@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as GET_EXPORT } from "@/app/api/backup/export/route";
 import { POST as POST_RESTORE } from "@/app/api/backup/restore/route";
 import { decryptAes256Gcm } from "@/lib/crypto";
+import { BACKUP_MAX_JSON_BODY_BYTES } from "@/lib/http";
 import {
   INTEGRATION_DATABASE_URL,
   INTEGRATION_SETTINGS_MARKER,
@@ -342,5 +343,46 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
     expect(await response.json()).toEqual({
       error: "Файл резервної копії має некоректний формат",
     });
+  });
+
+  it("AC06 SEC: надмірно великий файл відхиляється (413) і база лишається цілою", async () => {
+    const huge = JSON.stringify({
+      version: "1.0",
+      exportedAt: "2026-12-13T00:00",
+      entities: {
+        appSettings: {
+          id: "singleton",
+          companyName: "Pad",
+          taxRateF1Percent: 20,
+          taxRateF2Percent: 5,
+          taxRateF3Percent: 0,
+          defaultPerDiemUah: 500,
+          authPasswordHash: "plain-test-hash",
+        },
+        vehicles: [],
+        drivers: [],
+        counterparties: [],
+        trips: [],
+        maintenanceRecords: [],
+        driverPayouts: [],
+        financialTransactions: [
+          { description: "z".repeat(BACKUP_MAX_JSON_BODY_BYTES) },
+        ],
+      },
+    });
+
+    const response = await POST_RESTORE(
+      new Request(RESTORE_URL, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: huge,
+      })
+    );
+
+    expect(response.status).toBe(413);
+    expect((await response.json()).error).toContain("завелика для відновлення");
+    expect(await db.trip.count()).toBe(1);
+    expect(await db.vehicle.count()).toBe(1);
+    expect(await db.financialTransaction.count()).toBe(2);
   });
 });
