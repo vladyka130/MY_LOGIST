@@ -240,6 +240,20 @@ const settleDate = z
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Оберіть коректну дату (РРРР-ММ-ДД)")
   .optional();
 
+/** Спільне правило для всіх фільтрів періоду в застосунку. */
+function assertPeriodOrder(
+  data: { dateFrom?: string; dateTo?: string },
+  ctx: z.RefinementCtx
+) {
+  if (data.dateFrom && data.dateTo && data.dateFrom > data.dateTo) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["dateFrom"],
+      message: "Дата «від» не може бути пізнішою за дату «до»",
+    });
+  }
+}
+
 const settleCommon = {
   paymentForm: paymentFormSchema.default("F3"),
   dateFrom: settleDate,
@@ -266,15 +280,17 @@ export const driverPayoutSettleSchema = z
       ...settleCommon,
     }),
   ])
-  .superRefine((data, ctx) => {
-    if (data.dateFrom && data.dateTo && data.dateFrom > data.dateTo) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["dateFrom"],
-        message: "Дата «від» не може бути пізнішою за дату «до»",
-      });
-    }
-  });
+  .superRefine(assertPeriodOrder);
+
+/** Фільтр періоду в картці водія: даті ставимо ті самі вимоги, що й до виплати. */
+export const driverDetailQuerySchema = z
+  .object({
+    dateFrom: settleDate,
+    dateTo: settleDate,
+  })
+  .superRefine(assertPeriodOrder);
+
+export type DriverDetailQuery = z.infer<typeof driverDetailQuerySchema>;
 
 export const orderSourceSchema = z.enum([
   "direct",
@@ -771,7 +787,7 @@ export const financeListQuerySchema = z.object({
   driverId: z.string().optional(),
   counterpartyId: z.string().optional(),
   status: transactionStatusSchema.optional(),
-});
+}).superRefine(assertPeriodOrder);
 
 export type FinanceListQuery = z.infer<typeof financeListQuerySchema>;
 
@@ -802,7 +818,7 @@ export const tripListQuerySchema = z.object({
   paymentStatus: z.enum(["pending", "paid", "overdue"]).optional(),
   status: tripStatusSchema.optional(),
   search: z.string().trim().max(100, "Пошуковий запит занадто довгий").optional(),
-});
+}).superRefine(assertPeriodOrder);
 
 export type TripListQuery = z.infer<typeof tripListQuerySchema>;
 

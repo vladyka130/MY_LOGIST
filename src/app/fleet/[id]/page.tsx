@@ -16,6 +16,7 @@ import {
   useToast,
   type BadgeVariant,
 } from "@/components/ui";
+import { isoDateTodayKyiv } from "@/lib/dates";
 import {
   formatNumberSpaces,
   formatPlainUah,
@@ -93,7 +94,7 @@ export default function VehicleDetailPage() {
   const [isMissing, setIsMissing] = useState(false);
 
   const [maintModalOpen, setMaintModalOpen] = useState(false);
-  const [date, setDate] = useState("2026-12-09");
+  const [date, setDate] = useState(() => isoDateTodayKyiv());
   const [serviceType, setServiceType] = useState<MaintenanceType>("planned_to");
   const [description, setDescription] = useState("");
   const [serviceStationName, setServiceStationName] = useState("");

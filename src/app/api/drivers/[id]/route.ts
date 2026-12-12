@@ -4,7 +4,11 @@ import {
   resolveDriverStatus,
 } from "@/lib/calculations";
 import { prisma } from "@/lib/prisma";
-import { driverUpdateSchema } from "@/lib/validators";
+import {
+  collectZodFieldErrors,
+  driverDetailQuerySchema,
+  driverUpdateSchema,
+} from "@/lib/validators";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -14,8 +18,20 @@ export async function GET(request: Request, context: RouteContext) {
   try {
     const { id } = await context.params;
     const { searchParams } = new URL(request.url);
-    const dateFrom = searchParams.get("dateFrom") || undefined;
-    const dateTo = searchParams.get("dateTo") || undefined;
+    const parsedQuery = driverDetailQuerySchema.safeParse({
+      dateFrom: searchParams.get("dateFrom") || undefined,
+      dateTo: searchParams.get("dateTo") || undefined,
+    });
+    if (!parsedQuery.success) {
+      return NextResponse.json(
+        {
+          error: "Перевірте період у картці водія",
+          fieldErrors: collectZodFieldErrors(parsedQuery.error.issues),
+        },
+        { status: 400 }
+      );
+    }
+    const { dateFrom, dateTo } = parsedQuery.data;
 
     const dateFilter =
       dateFrom || dateTo
@@ -90,15 +106,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     const body = (await request.json()) as unknown;
     const parsed = driverUpdateSchema.safeParse(body);
     if (!parsed.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? "form");
-        if (!fieldErrors[key]) {
-          fieldErrors[key] = issue.message;
-        }
-      }
       return NextResponse.json(
-        { error: "Перевірте коректність полів", fieldErrors },
+        {
+          error: "Перевірте коректність полів",
+          fieldErrors: collectZodFieldErrors(parsed.error.issues),
+        },
         { status: 400 }
       );
     }

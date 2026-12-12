@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as GET_LIST, POST } from "@/app/api/vehicles/route";
 import { POST as POST_MAINTENANCE } from "@/app/api/vehicles/[id]/maintenance/route";
-import { DELETE } from "@/app/api/vehicles/[id]/route";
+import { DELETE, PATCH as PATCH_VEHICLE } from "@/app/api/vehicles/[id]/route";
 import {
   INTEGRATION_DATABASE_URL,
   INTEGRATION_SETTINGS_MARKER,
@@ -154,6 +154,17 @@ function deleteVehicle(id: string) {
   return DELETE(new Request(`${BASE_URL}/${id}`, { method: "DELETE" }), {
     params: Promise.resolve({ id }),
   });
+}
+
+function patchVehicle(id: string, payload: unknown) {
+  return PATCH_VEHICLE(
+    new Request(`${BASE_URL}/${id}`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+    { params: Promise.resolve({ id }) }
+  );
 }
 
 function listVehicles(query = "") {
@@ -347,5 +358,61 @@ describe("T13 (інтеграція, ізольована БД): /api/vehicles �
       totalExpensesUah: 14850,
       netProfitUah: 9150,
     });
+  });
+
+  it("AC03: ремонт не можна прив'язати до рейса іншого тягача (400) чи неіснуючого рейса (404)", async () => {
+    const foreign = await postMaintenance("veh-b", {
+      date: "2026-11-02",
+      serviceType: "repair",
+      description: "Чужий рейс",
+      odometerKm: 100100,
+      partsCostUah: 500,
+      laborCostUah: 200,
+      paymentForm: "F3",
+      tripId: "trp-1",
+    });
+    expect(foreign.status).toBe(400);
+    const foreignBody = await foreign.json();
+    expect(foreignBody.error).toBe("Перевірте коректність даних ремонту");
+    expect(foreignBody.fieldErrors.tripId).toBe("Цей рейс належить іншому тягачу");
+
+    const ghost = await postMaintenance("veh-a", {
+      date: "2026-11-02",
+      serviceType: "repair",
+      description: "Рейс-привид",
+      odometerKm: 684500,
+      partsCostUah: 500,
+      laborCostUah: 200,
+      paymentForm: "F3",
+      tripId: "trp-ghost",
+    });
+    expect(ghost.status).toBe(404);
+    const ghostBody = await ghost.json();
+    expect(ghostBody.error).toBe("Рейс не знайдено");
+    expect(ghostBody.fieldErrors.tripId).toBe("Рейс не знайдено");
+
+    expect(await db.maintenanceRecord.count()).toBe(0);
+  });
+
+  it("AC11: зменшення одометра в картці ТЗ блокується, фіксація показника — ні", async () => {
+    const decrease = await patchVehicle("veh-a", { currentOdometerKm: 684039 });
+    expect(decrease.status).toBe(400);
+    const body = await decrease.json();
+    expect(body.fieldErrors.currentOdometerKm).toContain(
+      "Одометр не може зменшуватися: поточний показник 684040 км"
+    );
+    expect(
+      (await db.vehicle.findUniqueOrThrow({ where: { id: "veh-a" } }))
+        .currentOdometerKm
+    ).toBe(684040);
+
+    const same = await patchVehicle("veh-a", { currentOdometerKm: 684040 });
+    expect(same.status).toBe(200);
+
+    const increase = await patchVehicle("veh-a", { currentOdometerKm: 684500 });
+    expect(increase.status).toBe(200);
+    expect(
+      (await increase.json()).vehicle.currentOdometerKm
+    ).toBe(684500);
   });
 });

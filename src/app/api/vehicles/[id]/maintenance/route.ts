@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { maintenanceCreateSchema } from "@/lib/validators";
-import { recalculateTripFinance } from "@/lib/trips-service";
+import { recalculateTripFinance, TripDomainError } from "@/lib/trips-service";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -43,6 +43,35 @@ export async function POST(request: Request, context: RouteContext) {
     const totalCostUah = Number(
       (data.partsCostUah + data.laborCostUah).toFixed(2)
     );
+
+    // Ремонт у рейсі стає його витратою, тому рейс має існувати і належати
+    // саме цьому тягачу — інакше в «Фінансах» з'явиться запис про чужий рейс.
+    if (data.tripId) {
+      const trip = await prisma.trip.findUnique({
+        where: { id: data.tripId },
+        select: { id: true, vehicleId: true },
+      });
+      if (!trip) {
+        return NextResponse.json(
+          {
+            error: "Рейс не знайдено",
+            fieldErrors: { tripId: "Рейс не знайдено" },
+          },
+          { status: 404 }
+        );
+      }
+      if (trip.vehicleId !== id) {
+        return NextResponse.json(
+          {
+            error: "Перевірте коректність даних ремонту",
+            fieldErrors: {
+              tripId: "Цей рейс належить іншому тягачу",
+            },
+          },
+          { status: 400 }
+        );
+      }
+    }
 
     const result = await prisma.$transaction(async (tx) => {
       const record = await tx.maintenanceRecord.create({
@@ -93,7 +122,13 @@ export async function POST(request: Request, context: RouteContext) {
     });
 
     return NextResponse.json(result, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error instanceof TripDomainError) {
+      return NextResponse.json(
+        { error: error.message, fieldErrors: error.fieldErrors },
+        { status: error.status }
+      );
+    }
     return NextResponse.json(
       { error: "Не вдалося зберегти запис про ремонт або ТО" },
       { status: 500 }

@@ -109,6 +109,17 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
     }
 
+    if (
+      data.currentOdometerKm !== undefined &&
+      data.currentOdometerKm < existing.currentOdometerKm
+    ) {
+      const message = `Одометр не може зменшуватися: поточний показник ${existing.currentOdometerKm} км. Від’ємний пробіг спотворив би витрати пального та ЗП у рейсах.`;
+      return NextResponse.json(
+        { error: message, fieldErrors: { currentOdometerKm: message } },
+        { status: 400 }
+      );
+    }
+
     const vehicle = await prisma.vehicle.update({
       where: { id },
       data,
