@@ -16,6 +16,7 @@ import {
   useToast,
   type BadgeVariant,
 } from "@/components/ui";
+import { isoDateTodayKyiv } from "@/lib/dates";
 import { formatPlainUah, isoToUaDate } from "@/lib/formatters";
 import type {
   DriverStatus,
@@ -106,7 +107,7 @@ export default function DriverDetailPage() {
 
   const [payoutModalOpen, setPayoutModalOpen] = useState(false);
   const [payoutType, setPayoutType] = useState<PayoutType>("bonus");
-  const [date, setDate] = useState("2026-12-09");
+  const [date, setDate] = useState(() => isoDateTodayKyiv());
   const [amountUah, setAmountUah] = useState("2000");
   const [paymentForm, setPaymentForm] = useState<PaymentForm>("F3");
   const [isPaid, setIsPaid] = useState(false);
@@ -121,6 +122,11 @@ export default function DriverDetailPage() {
   const fetchDriver = useCallback(async () => {
     setIsLoading(true);
     setLoadError(null);
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setLoadError("Період некоректний: дата «від» пізніша за дату «до»");
+      setIsLoading(false);
+      return;
+    }
     const qs = new URLSearchParams();
     if (dateFrom) qs.set("dateFrom", dateFrom);
     if (dateTo) qs.set("dateTo", dateTo);
@@ -234,6 +240,9 @@ export default function DriverDetailPage() {
   // виплата має закривати нарахування того самого періоду.
   const settleablePayouts =
     driver?.payouts.filter((p) => !p.isPaid && p.payoutType !== "deduction") ??
+    [];
+  const settleableDeductions =
+    driver?.payouts.filter((p) => !p.isPaid && p.payoutType === "deduction") ??
     [];
   const settlePeriodLabel =
     dateFrom || dateTo
@@ -428,8 +437,19 @@ export default function DriverDetailPage() {
                         </td>
                         <td className="py-3 px-4">{p.paymentForm}</td>
                         <td className="py-3 px-4">
-                          <Badge variant={p.isPaid ? "success" : "warning"} dot>
-                            {p.isPaid ? "Виплачено" : "Очікує"}
+                          <Badge
+                            variant={
+                              p.isPaid && p.payoutType !== "deduction"
+                                ? "success"
+                                : "warning"
+                            }
+                            dot
+                          >
+                            {p.isPaid
+                              ? p.payoutType === "deduction"
+                                ? "Зараховано"
+                                : "Виплачено"
+                              : "Очікує"}
                           </Badge>
                         </td>
                         <td className="py-3 px-4 text-right font-bold tabular-nums">
@@ -610,7 +630,11 @@ export default function DriverDetailPage() {
 
           <p className="text-xs text-[#7A7469] tabular-nums">
             {settleablePayouts.length > 0
-              ? `Буде закрито нарахувань: ${settleablePayouts.length}. Інші періоди залишаться боргом.`
+              ? `Буде закрито нарахувань: ${settleablePayouts.length}${
+                  settleableDeductions.length > 0
+                    ? `, застосовано утримань: ${settleableDeductions.length}`
+                    : ""
+                }. Інші періоди залишаться боргом.`
               : "У обраному періоді невиплачених нарахувань немає."}
           </p>
 

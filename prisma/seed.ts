@@ -1441,13 +1441,16 @@ async function main() {
     transactions.push(record.transaction);
   }
 
-  // Виплачені нарахування мають власний рядок у журналі; утримання — ні.
+  // Кожне виплачене нарахування має рядок у журналі. Утримання закривається
+  // від'ємною витратою: своєї виплати воно не має, а готівку водієві зменшує.
   for (const payout of data.payouts) {
-    if (!payout.isPaid || payout.payoutType === "deduction") continue;
+    if (!payout.isPaid) continue;
     if (transactions.some((t) => t.driverPayoutId === payout.id)) continue;
     const trip = payout.tripId ? data.trips.find((t) => t.id === payout.tripId) : null;
-    const label =
-      payout.payoutType === "salary"
+    const isDeduction = payout.payoutType === "deduction";
+    const label = isDeduction
+      ? "Утримання"
+      : payout.payoutType === "salary"
         ? "Виплата ЗП"
         : payout.payoutType === "per_diem"
           ? "Виплата відрядних"
@@ -1456,8 +1459,8 @@ async function main() {
       id: nextTxId(),
       date: payout.date,
       type: "expense",
-      category: payout.payoutType,
-      amountUah: payout.amountUah,
+      category: payout.payoutType === "deduction" ? "other" : payout.payoutType,
+      amountUah: isDeduction ? -payout.amountUah : payout.amountUah,
       paymentForm: payout.paymentForm,
       status: "completed",
       description: `${label} ${driverShortNames[payout.driverId] ?? ""}${trip ? ` по рейсу ${trip.tripNumber}` : ""}`,
@@ -1592,7 +1595,7 @@ async function verify() {
     where: { driverPayoutId: { not: null } },
   });
   const paidPayouts = await prisma.driverPayout.count({
-    where: { isPaid: true, payoutType: { not: "deduction" } },
+    where: { isPaid: true },
   });
   if (linkedPayoutRows !== paidPayouts) {
     problems.push(

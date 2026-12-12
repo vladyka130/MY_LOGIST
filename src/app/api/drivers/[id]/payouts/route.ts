@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isoDateTodayKyiv } from "@/lib/dates";
 import {
   driverPayoutCreateSchema,
   driverPayoutSettleSchema,
@@ -120,7 +121,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     const settle = parsed.data;
     const paymentForm = settle.paymentForm;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = isoDateTodayKyiv();
     const periodFilter =
       settle.dateFrom || settle.dateTo
         ? {
@@ -137,7 +138,7 @@ export async function PATCH(request: Request, context: RouteContext) {
             : {
                 driverId: id,
                 isPaid: false,
-                payoutType: { in: ["salary", "per_diem", "bonus"] },
+                payoutType: { in: ["salary", "per_diem", "bonus", "deduction"] },
                 ...(periodFilter ? { date: periodFilter } : {}),
               },
       });
@@ -148,26 +149,29 @@ export async function PATCH(request: Request, context: RouteContext) {
           data: { isPaid: true, paymentForm },
         });
 
-        if (item.payoutType !== "deduction") {
-          const existingTx = await tx.financialTransaction.findUnique({
-            where: { driverPayoutId: item.id },
+        const existingTx = await tx.financialTransaction.findUnique({
+          where: { driverPayoutId: item.id },
+        });
+        if (!existingTx) {
+          // Утримання не має власного платіжного документа: воно зменшує
+          // готівку, яка пішла водієві, тому в журнал іде від’ємна витрата.
+          const isDeduction = item.payoutType === "deduction";
+          await tx.financialTransaction.create({
+            data: {
+              date: today,
+              type: "expense",
+              category: mapPayoutToTransactionCategory(item.payoutType),
+              amountUah: isDeduction ? -item.amountUah : item.amountUah,
+              paymentForm,
+              status: "completed",
+              description: isDeduction
+                ? `Утримання ${driver.fullName} — зменшує виплату`
+                : `Виплата (${payoutLabelUk(item.payoutType)}): ${driver.fullName}`,
+              driverId: id,
+              tripId: item.tripId,
+              driverPayoutId: item.id,
+            },
           });
-          if (!existingTx) {
-            await tx.financialTransaction.create({
-              data: {
-                date: today,
-                type: "expense",
-                category: mapPayoutToTransactionCategory(item.payoutType),
-                amountUah: item.amountUah,
-                paymentForm,
-                status: "completed",
-                description: `Виплата (${payoutLabelUk(item.payoutType)}): ${driver.fullName}`,
-                driverId: id,
-                tripId: item.tripId,
-                driverPayoutId: item.id,
-              },
-            });
-          }
         }
       }
 

@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PATCH, POST } from "@/app/api/drivers/[id]/payouts/route";
+import { GET as GET_DRIVER_CARD } from "@/app/api/drivers/[id]/route";
 import {
   INTEGRATION_DATABASE_URL,
   INTEGRATION_SETTINGS_MARKER,
@@ -41,6 +42,16 @@ async function resetDatabase() {
       salaryRate: 12,
       perDiemRateUah: 500,
     },
+  });
+}
+
+function getDriverCard(query: Record<string, string>) {
+  const url = new URL("http://localhost/api/drivers/drv-001");
+  for (const [key, value] of Object.entries(query)) {
+    url.searchParams.set(key, value);
+  }
+  return GET_DRIVER_CARD(new Request(url), {
+    params: Promise.resolve({ id: DRIVER_ID }),
   });
 }
 
@@ -370,5 +381,111 @@ describe("T13 (інтеграція, ізольована БД): /api/drivers/[i
     });
     expect(response.status).toBe(400);
     expect(await db.driverPayout.count({ where: { isPaid: true } })).toBe(0);
+  });
+
+  it("AC04: settle застосовує утримання від'ємною витратою, тож журнал = фактична готівка", async () => {
+    const salary = await postPayout({
+      date: "2026-12-05",
+      payoutType: "salary",
+      amountUah: 15000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+    const deduction = await postPayout({
+      date: "2026-12-05",
+      payoutType: "deduction",
+      amountUah: 800,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+    const deductionId = (await deduction.json()).payout.id as string;
+    expect(await salary.json()).toBeTruthy();
+    expect(await db.financialTransaction.count()).toBe(0);
+
+    const settle = await patchPayouts({ action: "settle", paymentForm: "F3" });
+    expect(settle.status).toBe(200);
+    // закриваються і нарахування, і утримання обраного періоду
+    expect(await settle.json()).toEqual({ updatedCount: 2 });
+
+    const rows = await db.financialTransaction.findMany({
+      orderBy: { amountUah: "desc" },
+    });
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      type: "expense",
+      category: "salary",
+      amountUah: 15000,
+      status: "completed",
+    });
+    expect(rows[1]).toMatchObject({
+      type: "expense",
+      category: "other",
+      amountUah: -800,
+      paymentForm: "F3",
+      status: "completed",
+      driverId: DRIVER_ID,
+      driverPayoutId: deductionId,
+    });
+    expect(rows[1].description).toContain("Утримання");
+    expect(rows[1].description).toContain("Коваленко Олег");
+
+    // витрати за водієм = 15 000 − 800 = 14 200 — рівно готівка, що пішла
+    expect(
+      (await db.financialTransaction.aggregate({ _sum: { amountUah: true } }))
+        ._sum.amountUah
+    ).toBe(14200);
+    expect(
+      (await db.driverPayout.findUniqueOrThrow({ where: { id: deductionId } }))
+        .isPaid
+    ).toBe(true);
+
+    const again = await patchPayouts({ action: "settle", paymentForm: "F3" });
+    expect(await again.json()).toEqual({ updatedCount: 0 });
+    expect(await db.financialTransaction.count()).toBe(2);
+  });
+
+  it("AC04: картка водія відхиляє некоректний період і фільтрує нарахування за датами", async () => {
+    await postPayout({
+      date: "2026-10-05",
+      payoutType: "salary",
+      amountUah: 4000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+    await postPayout({
+      date: "2026-12-05",
+      payoutType: "bonus",
+      amountUah: 2000,
+      paymentForm: "F3",
+      isPaid: false,
+    });
+
+    const inverted = await getDriverCard({
+      dateFrom: "2026-12-31",
+      dateTo: "2026-12-01",
+    });
+    expect(inverted.status).toBe(400);
+    const invertedBody = await inverted.json();
+    expect(invertedBody.error).toBe("Перевірте період у картці водія");
+    expect(invertedBody.fieldErrors.dateFrom).toBe(
+      "Дата «від» не може бути пізнішою за дату «до»"
+    );
+
+    const malformed = await getDriverCard({ dateTo: "05.12.2026" });
+    expect(malformed.status).toBe(400);
+    expect(
+      (await malformed.json()).fieldErrors.dateTo
+    ).toBe("Оберіть коректну дату (РРРР-ММ-ДД)");
+
+    const december = await getDriverCard({
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-31",
+    });
+    expect(december.status).toBe(200);
+    const body = await december.json();
+    expect(body.driver.payouts.map((p: { date: string }) => p.date)).toEqual([
+      "2026-12-05",
+    ]);
+    expect(body.balance.grossUnpaidUah).toBe(2000);
   });
 });
