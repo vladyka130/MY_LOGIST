@@ -1,7 +1,53 @@
 import { defineConfig, devices } from "@playwright/test";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+const PROJECT_ROOT = __dirname;
+const DEMO_DB = path.join(PROJECT_ROOT, "prisma", "dev.db");
+
+/** Беремо DATABASE_URL із середовища, а якщо його немає — з .env, як Prisma. */
+function readDatabaseUrl(): string {
+  const fromEnv = process.env.DATABASE_URL?.trim();
+  if (fromEnv) return fromEnv;
+  try {
+    const line = readFileSync(path.join(PROJECT_ROOT, ".env"), "utf8")
+      .split("\n")
+      .map((row) => row.trim())
+      .find((row) => row.startsWith("DATABASE_URL="));
+    return line
+      ? line.slice("DATABASE_URL=".length).replace(/^["']|["']$/g, "")
+      : "";
+  } catch {
+    return "";
+  }
+}
+
+/** SQLite-файл, куди вказує url; для зовнішньої БД (PostgreSQL) — null. */
+function resolveSqliteFile(url: string): string | null {
+  if (!url.startsWith("file:")) return null;
+  const raw = url.slice("file:".length);
+  return path.isAbsolute(raw)
+    ? raw
+    : path.resolve(PROJECT_ROOT, "prisma", raw.replace(/^\.\//, ""));
+}
+
+// Спец правлять журнали й довідники, тому демо-файл власника не повинен бути
+// мішенню: без явного DATABASE_URL готуємо одноразову копію dev.db.
+const targetDb = resolveSqliteFile(readDatabaseUrl());
+let isolatedCopy: string | null = null;
+if (targetDb === DEMO_DB && existsSync(DEMO_DB)) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "my-logist-e2e-"));
+  isolatedCopy = path.join(dir, "e2e.db");
+  copyFileSync(DEMO_DB, isolatedCopy);
+  process.env.DATABASE_URL = `file:${isolatedCopy}`;
+  process.env.E2E_DB_COPY = isolatedCopy;
+  console.log(`E2E: ізольована копія демо-бази — ${isolatedCopy}`);
+}
 
 export default defineConfig({
   testDir: "./tests",
+  globalTeardown: "./tests/e2e-teardown.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -31,7 +77,9 @@ export default defineConfig({
   webServer: {
     command: "npm run dev",
     url: "http://localhost:3000",
-    reuseExistingServer: !process.env.CI,
+    // Впіймати вже запущений dev-сервер на живій демо-базі означало б втратити
+    // ізоляцію, тому з авто-копією сервер завжди піднімаємо власний.
+    reuseExistingServer: !process.env.CI && !isolatedCopy,
     timeout: 120 * 1000,
   },
 });
