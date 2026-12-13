@@ -70,6 +70,34 @@ describe("T08: Фінанси рейсу — податок Ф1/Ф2/Ф3, вит�
     expect(finance.netProfitUah).toBe(22090);
   });
 
+  it("AC02: закладена ставка рейса пріоритетніша за поточні налаштування", () => {
+    const kept = calculateTripFinance({
+      ...AC02_INPUT,
+      taxRates: { F1: 21, F2: 6, F3: 1 },
+      lockedTaxRatePercent: 5,
+    });
+
+    expect(kept.taxRatePercent).toBe(5);
+    expect(kept.netProfitUah).toBe(22090);
+
+    // нульова збережена ставка не «провалюється» на налаштування
+    const zeroLocked = calculateTripFinance({
+      ...AC02_INPUT,
+      paymentForm: "F3",
+      taxRates: { F1: 20, F2: 5, F3: 9 },
+      lockedTaxRatePercent: 0,
+    });
+    expect(zeroLocked.taxRatePercent).toBe(0);
+    expect(zeroLocked.netProfitUah).toBe(24190);
+
+    const fresh = calculateTripFinance({
+      ...AC02_INPUT,
+      taxRates: { F1: 20, F2: 6, F3: 0 },
+      lockedTaxRatePercent: null,
+    });
+    expect(fresh.taxRatePercent).toBe(6);
+  });
+
   it("застосовує ставку податку самої форми оплати (Ф1 20%, Ф2 5%, Ф3 0%)", () => {
     const f1 = calculateTripFinance({ ...AC02_INPUT, paymentForm: "F1" });
     const f3 = calculateTripFinance({ ...AC02_INPUT, paymentForm: "F3" });

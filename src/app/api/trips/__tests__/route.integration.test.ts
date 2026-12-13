@@ -710,6 +710,48 @@ describe("T08 (інтеграція, ізольована БД): /api/trips", ()
       expect(payouts[1].comment).toBe("12% від фрахту 50 000 грн");
     });
 
+    it("AC02: підняття ставки у налаштуваннях не переписує старий рейс, а новий бере свіжу", async () => {
+      const trip = await createAc02Trip();
+      expect(
+        (await db.trip.findUniqueOrThrow({ where: { id: trip.id } }))
+          .taxRatePercent
+      ).toBe(5);
+
+      await db.appSettings.update({
+        where: { id: "singleton" },
+        data: { taxRateF2Percent: 6 },
+      });
+
+      const patched = await patchTrip(trip.id, { ...ac02Input(), origin: "Львів" });
+      expect(patched.status).toBe(200);
+      // ставка закладена в рейсі: 42 000 − 2 100 − 17 810 = 22 090, як і до правки налаштувань
+      expect((await patched.json()).trip).toMatchObject({
+        origin: "Львів",
+        taxRatePercent: 5,
+        netProfitUah: 22090,
+      });
+
+      const fresh = await postTrip(ac02Input());
+      expect(fresh.status).toBe(201);
+      // той самий Ф2, але нова ставка: 42 000 − 2 520 − 17 810 = 21 670
+      const freshTrip = (await fresh.json()).trip as {
+        id: string;
+        taxRatePercent: number;
+        netProfitUah: number;
+      };
+      expect(freshTrip).toMatchObject({
+        taxRatePercent: 6,
+        netProfitUah: 21670,
+      });
+
+      // зміна форми оплати — це новий податковий вибір, тому ставка свіжа (Ф1 20%)
+      const switched = await patchTrip(freshTrip.id, {
+        ...ac02Input(),
+        paymentForm: "F1",
+      });
+      expect((await switched.json()).trip.taxRatePercent).toBe(20);
+    });
+
     it("оновлює, додає та видаляє витрати форми без зайвих транзакцій", async () => {
       const fuelId = (
         await db.financialTransaction.findFirstOrThrow({

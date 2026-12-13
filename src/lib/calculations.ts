@@ -39,6 +39,11 @@ export interface TripFinanceInput {
   exchangeRate: number;
   paymentForm: PaymentForm;
   taxRates: TaxRates;
+  /**
+   * Ставка, уже закладена в рейс. Редагування не повинно переглядати її за
+   * поточними налаштуваннями — нову ставку формують лише нові рейси.
+   */
+  lockedTaxRatePercent?: number | null;
   tripDays: number;
   perDiemRateUah: number;
   driverSalaryScheme: SalaryScheme;
@@ -68,7 +73,9 @@ export function calculateTripFinance(input: TripFinanceInput): TripFinanceSummar
   const freightAmountUah = roundMoney(
     input.freightAmount * input.exchangeRate
   );
-  const taxRatePercent = resolveTripTaxRate(input.paymentForm, input.taxRates);
+  const taxRatePercent =
+    input.lockedTaxRatePercent ??
+    resolveTripTaxRate(input.paymentForm, input.taxRates);
   const taxAmountUah = calculateTripTaxAmount(
     freightAmountUah,
     taxRatePercent

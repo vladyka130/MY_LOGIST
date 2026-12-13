@@ -513,7 +513,10 @@ export default function TripDetailPage() {
                   Податок ({paymentFormLabel(trip.paymentForm)}{" "}
                   {String(trip.taxRatePercent).replace(".", ",")}%)
                 </dt>
-                <dd className="font-semibold tabular-nums text-[#8A4233]">
+                <dd
+                  data-testid="trip-tax-amount"
+                  className="font-semibold tabular-nums text-[#8A4233]"
+                >
                   −{formatPlainUah(finance.taxAmountUah)}
                 </dd>
               </div>

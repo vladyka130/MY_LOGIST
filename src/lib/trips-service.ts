@@ -125,13 +125,15 @@ export async function loadTaxRates(
 
 function computeFinance(
   data: TripInput,
-  refs: Pick<TripReferences, "driver" | "taxRates">
+  refs: Pick<TripReferences, "driver" | "taxRates">,
+  lockedTaxRatePercent?: number | null
 ): TripFinanceSummary {
   return calculateTripFinance({
     freightAmount: data.freightAmount,
     exchangeRate: data.exchangeRate,
     paymentForm: data.paymentForm,
     taxRates: refs.taxRates,
+    lockedTaxRatePercent,
     tripDays: data.tripDays,
     perDiemRateUah: refs.driver.perDiemRateUah,
     driverSalaryScheme: refs.driver.salaryScheme as SalaryScheme,
@@ -588,7 +590,15 @@ export async function updateTrip(
   }
 
   const refs = await resolveTripReferences(db, data, existing);
-  const finance = computeFinance(data, refs);
+  // Ставка рейса фіксується у момент створення: редагування з тією ж формою
+  // оплати не повинно перераховувати історію за новими налаштуваннями.
+  const finance = computeFinance(
+    data,
+    refs,
+    data.paymentForm === existing.paymentForm
+      ? existing.taxRatePercent
+      : null
+  );
 
   const salaryPayout =
     existing.driverPayouts.find((p) => p.payoutType === "salary") ?? null;

@@ -460,12 +460,19 @@ export function TripFormModal({
       form.currency === "UAH" ? 1 : (toNumber(form.exchangeRate) ?? 0);
     const taxRates = options.taxRates;
     const paymentForm = form.paymentForm === "" ? null : form.paymentForm;
+    // Картка редагування показує ту саму ставку, що й лишиться в рейсі,
+    // інакше превʼю розходилося б з тим, що збереже сервер.
+    const lockedTaxRatePercent =
+      editing && paymentForm === editing.paymentForm
+        ? editing.taxRatePercent
+        : null;
     const finance = paymentForm
       ? calculateTripFinance({
           freightAmount,
           exchangeRate,
           paymentForm,
           taxRates,
+          lockedTaxRatePercent,
           tripDays: toNumber(form.tripDays) ?? 0,
           perDiemRateUah: selectedDriver?.perDiemRateUah ?? 0,
           driverSalaryScheme: selectedDriver?.salaryScheme ?? "percent_freight",
@@ -492,7 +499,7 @@ export function TripFormModal({
       weight,
       fuelLiters,
     };
-  }, [form, options.taxRates, selectedDriver]);
+  }, [form, options.taxRates, selectedDriver, editing]);
 
   function setField<K extends keyof TripFormState>(
     key: K,

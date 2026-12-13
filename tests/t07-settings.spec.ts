@@ -13,6 +13,10 @@ async function loginAsOwner(page: Page) {
 }
 
 test.describe("T07: Налаштування (/settings), довідник замовників та Backup (AC06)", () => {
+  // Усі тести цієї смуги правлять спільний рядок appSettings, тож вони мають
+  // йти послідовно в одному воркері — інакше «бачать» ставку сусіднього тесту.
+  test.describe.configure({ mode: "serial" });
+
   test.afterAll(async () => {
     await prisma.$disconnect();
   });
@@ -181,5 +185,77 @@ test.describe("T07: Налаштування (/settings), довідник за�
     await expect(
       page.getByRole("cell", { name: cpName, exact: true })
     ).toBeHidden();
+  });
+
+  test("T07 (AC02): підвищена ставка Ф2 не переписує податок уже створеного рейса", async ({
+    page,
+  }) => {
+    const trip = await prisma.trip.findFirstOrThrow({
+      where: { paymentForm: "F2" },
+      orderBy: { startDate: "desc" },
+      select: {
+        id: true,
+        taxRatePercent: true,
+        freightAmount: true,
+        exchangeRate: true,
+      },
+    });
+    const storedRate = trip.taxRatePercent;
+    const newRate = storedRate === 6 ? 7 : 6;
+    const caption = Number.isInteger(storedRate)
+      ? String(storedRate)
+      : String(storedRate).replace(".", ",");
+    // Очікуваний податок рахуємо за ставкою самого рейса, як його збережено в БД.
+    const expectedTax = `−${Math.round(
+      (trip.freightAmount * trip.exchangeRate * storedRate) / 100
+    )
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, " ")} ₴`;
+
+    await loginAsOwner(page);
+    await page.goto(`/trips/${trip.id}`);
+    const taxAmount = page.getByTestId("trip-tax-amount");
+    await expect(taxAmount).toHaveText(expectedTax);
+
+    await page.goto("/settings");
+    await page.getByLabel("Ставка Ф2 (%)").fill(String(newRate));
+    await page.getByRole("button", { name: "Зберегти налаштування" }).click();
+    await expect(
+      page.getByText("Налаштування компанії та ставок Ф1/Ф2/Ф3 збережено")
+    ).toBeVisible();
+
+    try {
+      await page.goto(`/trips/${trip.id}`);
+      // Картка й далі показує власну ставку рейса, а не щойно змінену.
+      await expect(
+        page.getByText(`Податок (Ф2 ${newRate}%)`)
+      ).toHaveCount(0);
+
+      await page.getByRole("button", { name: "Редагувати рейс" }).click();
+      const editDialog = page.getByRole("dialog");
+      await expect(
+        editDialog.getByText(`Податок Ф2 (${caption}%)`)
+      ).toBeVisible();
+      await expect(
+        editDialog.getByText(`Податок Ф2 (${newRate}%)`)
+      ).toHaveCount(0);
+
+      await editDialog.getByRole("button", { name: "Зберегти зміни" }).click();
+      await expect(page.getByText("Зміни рейсу збережено")).toBeVisible();
+      await expect(taxAmount).toHaveText(expectedTax);
+
+      const stored = await prisma.trip.findUniqueOrThrow({
+        where: { id: trip.id },
+        select: { taxRatePercent: true },
+      });
+      expect(stored.taxRatePercent).toBe(storedRate);
+    } finally {
+      await page.goto("/settings");
+      await page.getByLabel("Ставка Ф2 (%)").fill(caption);
+      await page.getByRole("button", { name: "Зберегти налаштування" }).click();
+      await expect(
+        page.getByText("Налаштування компанії та ставок Ф1/Ф2/Ф3 збережено")
+      ).toBeVisible();
+    }
   });
 });
