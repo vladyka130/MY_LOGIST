@@ -11,7 +11,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import {
   checkRateLimit,
-  clientIp,
+  clientScope,
   formatRetryAfter,
   registerFailure,
   resetRateLimit,
@@ -297,7 +297,7 @@ export async function POST(request: Request) {
 
     // Відновлення замінює всі таблиці й може підставити чужий хеш пароля,
     // тому перша перевірка — поточний пароль власника, а вже потім формат копії.
-    const limitKey = `restore:${clientIp(request.headers)}`;
+    const limitKey = `restore:${clientScope(request.headers)}`;
     const gate = checkRateLimit(
       limitKey,
       RESTORE_RATE_LIMIT,

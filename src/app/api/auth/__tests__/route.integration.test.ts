@@ -9,6 +9,10 @@ import {
   INTEGRATION_SETTINGS_MARKER,
 } from "../../../../../vitest.integration.setup";
 
+// Тести розділяють блокування за адресою, тому вдають розгортування за
+// проксі: без цієї змінної заголовку X-Forwarded-For навмисно не віриться.
+process.env.TRUST_PROXY_HEADERS = "true";
+
 const BASE_URL = "http://localhost/api/auth/login";
 const OWNER_PASSWORD = "integration-owner-password";
 

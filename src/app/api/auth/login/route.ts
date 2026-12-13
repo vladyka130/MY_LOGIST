@@ -9,7 +9,7 @@ import {
 import { prisma } from "@/lib/prisma";
 import {
   checkRateLimit,
-  clientIp,
+  clientScope,
   formatRetryAfter,
   LOGIN_RATE_LIMIT,
   LOGIN_RATE_WINDOW_MS,
@@ -29,8 +29,8 @@ const loginSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  const ip = clientIp(request.headers);
-  const key = `login:${ip}`;
+  const scope = clientScope(request.headers);
+  const key = `login:${scope}`;
 
   try {
     const decision = checkRateLimit(key, LOGIN_RATE_LIMIT, LOGIN_RATE_WINDOW_MS);

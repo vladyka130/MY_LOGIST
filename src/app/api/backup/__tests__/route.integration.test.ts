@@ -11,6 +11,10 @@ import {
   INTEGRATION_SETTINGS_MARKER,
 } from "../../../../../vitest.integration.setup";
 
+// Кожне відновлення отримує свою адресу, щоб лічильники тестів не блокували
+// одне одного: це можливо лише в режимі довіреного проксі.
+process.env.TRUST_PROXY_HEADERS = "true";
+
 const RESTORE_URL = "http://localhost/api/backup/restore";
 const OWNER_PASSWORD = "restore-owner-password";
 const ORIGINAL_HASH = hashPassword(OWNER_PASSWORD);

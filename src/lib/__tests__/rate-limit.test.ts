@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkRateLimit,
-  clientIp,
+  clientScope,
   formatRetryAfter,
   registerFailure,
   resetRateLimit,
@@ -61,14 +61,72 @@ describe("SEC: rate limit для входу", () => {
     });
   });
 
-  it("IP береться з проксі-заголовків, а не з браузерних", () => {
-    expect(
-      clientIp(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))
-    ).toBe("203.0.113.7");
-    expect(clientIp(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe(
-      "198.51.100.4"
-    );
-    expect(clientIp(new Headers())).toBe("local");
+  it("SEC: без довіреного проксі клієнт не може розвести спроби по різних ключах заголовком", () => {
+    const previous = process.env.TRUST_PROXY_HEADERS;
+    delete process.env.TRUST_PROXY_HEADERS;
+    try {
+      expect(clientScope(new Headers({ "x-forwarded-for": "203.0.113.1" }))).toBe(
+        clientScope(new Headers({ "x-forwarded-for": "203.0.113.2" }))
+      );
+      expect(clientScope(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe(
+        clientScope(new Headers())
+      );
+
+      const sharedKey = `login:${clientScope(new Headers())}`;
+      resetRateLimit(sharedKey);
+      for (let i = 0; i < LIMIT; i++) {
+        registerFailure(
+          `login:${clientScope(
+            new Headers({ "x-forwarded-for": `10.9.9.${i}` })
+          )}`,
+          LIMIT,
+          WINDOW,
+          2_000_000 + i
+        );
+      }
+      expect(
+        checkRateLimit(sharedKey, LIMIT, WINDOW, 2_000_000 + LIMIT).allowed
+      ).toBe(false);
+      resetRateLimit(sharedKey);
+    } finally {
+      if (previous === undefined) delete process.env.TRUST_PROXY_HEADERS;
+      else process.env.TRUST_PROXY_HEADERS = previous;
+    }
+  });
+
+  it("SEC: за довіреного проксі ротація адрес впирається у спільну стелю", () => {
+    const previous = process.env.TRUST_PROXY_HEADERS;
+    process.env.TRUST_PROXY_HEADERS = "true";
+    try {
+      expect(
+        clientScope(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))
+      ).toBe("203.0.113.7");
+      expect(clientScope(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe(
+        "198.51.100.4"
+      );
+      expect(clientScope(new Headers())).toBe("shared");
+      expect(clientScope(new Headers({ "x-forwarded-for": "" }))).toBe("shared");
+
+      // Кожна адреса отримує рівно свій ліміт — по одній зайвій спробі.
+      for (let ip = 0; ip < LIMIT * 5; ip++) {
+        registerFailure(`login:10.9.9.${ip}`, LIMIT, WINDOW, 4_000_000 + ip);
+      }
+      // Після 25 невдалих спроб сумарно блокується навіть нова адреса.
+      expect(
+        checkRateLimit("login:10.9.9.999", LIMIT, WINDOW, 4_000_200).allowed
+      ).toBe(false);
+      // Успішний вхід одного клієнта не скидає спільну стелю.
+      resetRateLimit("login:10.9.9.0");
+      expect(
+        checkRateLimit("login:10.9.9.999", LIMIT, WINDOW, 4_000_300).allowed
+      ).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.TRUST_PROXY_HEADERS;
+      else process.env.TRUST_PROXY_HEADERS = previous;
+    }
+  });
+
+  it("формат retry-after округлюється до хвилин", () => {
     expect(formatRetryAfter(1)).toBe("1");
     expect(formatRetryAfter(95_000)).toBe("2");
   });
