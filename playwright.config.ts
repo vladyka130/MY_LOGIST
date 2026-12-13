@@ -32,11 +32,20 @@ function resolveSqliteFile(url: string): string | null {
     : path.resolve(PROJECT_ROOT, "prisma", raw.replace(/^\.\//, ""));
 }
 
-// Спец правлять журнали й довідники, тому демо-файл власника не повинен бути
+// Тести створюють і правлять записи, тому демо-файл власника не повинен бути
 // мішенню: без явного DATABASE_URL готуємо одноразову копію dev.db.
-const targetDb = resolveSqliteFile(readDatabaseUrl());
+// Конфіг перевиконується в кожному процесі воркера, тож рішення про копію
+// приймає головний процес і передає його маркером E2E_DB_COPY — інакше воркери
+// порахують інший порт і вдарять по живому серверу на 3000.
+const marker = process.env.E2E_DB_COPY;
 let isolatedCopy: string | null = null;
-if (targetDb === DEMO_DB && existsSync(DEMO_DB)) {
+if (marker) {
+  isolatedCopy = marker;
+  process.env.DATABASE_URL = `file:${marker}`;
+} else if (
+  resolveSqliteFile(readDatabaseUrl()) === DEMO_DB &&
+  existsSync(DEMO_DB)
+) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "my-logist-e2e-"));
   isolatedCopy = path.join(dir, "e2e.db");
   copyFileSync(DEMO_DB, isolatedCopy);
@@ -44,6 +53,11 @@ if (targetDb === DEMO_DB && existsSync(DEMO_DB)) {
   process.env.E2E_DB_COPY = isolatedCopy;
   console.log(`E2E: ізольована копія демо-бази — ${isolatedCopy}`);
 }
+
+// Ізольований прогін бере власний порт, щоб не конфліктувати з dev-сервером
+// власника на 3000 (той працює на живій базі й не повинен бути використаним).
+const PORT = isolatedCopy ? 3100 : 3000;
+const APP_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./tests",
@@ -54,7 +68,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: APP_URL,
     trace: "on-first-retry",
   },
   projects: [
@@ -75,8 +89,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run dev",
-    url: "http://localhost:3000",
+    command: `npm run dev -- -p ${PORT}`,
+    url: APP_URL,
     // Впіймати вже запущений dev-сервер на живій демо-базі означало б втратити
     // ізоляцію, тому з авто-копією сервер завжди піднімаємо власний.
     reuseExistingServer: !process.env.CI && !isolatedCopy,
