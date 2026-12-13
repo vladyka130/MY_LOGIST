@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { Archive, Edit3, Plus, Search, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -110,7 +116,13 @@ export default function DriversPage() {
   const [deleteTarget, setDeleteTarget] = useState<DriverListItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  const requestIdRef = useRef(0);
+
+  // Відповіді можуть дійти не в порядку видання (перерахунок після архівації та
+  // перемикання «Показувати архівних»), тому список приймає лише найсвіжіший запит.
   const fetchDrivers = useCallback(async () => {
+    requestIdRef.current += 1;
+    const requestId = requestIdRef.current;
     setIsLoading(true);
     setLoadError(null);
     try {
@@ -124,12 +136,16 @@ export default function DriversPage() {
         drivers: DriverListItem[];
         vehicles: VehicleOption[];
       };
-      setDrivers(data.drivers);
-      setVehicles(data.vehicles);
+      if (requestId === requestIdRef.current) {
+        setDrivers(data.drivers);
+        setVehicles(data.vehicles);
+      }
     } catch {
-      setLoadError("Не вдалося завантажити список водіїв. Спробуйте ще раз.");
+      if (requestId === requestIdRef.current) {
+        setLoadError("Не вдалося завантажити список водіїв. Спробуйте ще раз.");
+      }
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) setIsLoading(false);
     }
   }, [includeArchived]);
 
