@@ -11,17 +11,31 @@ export function formatNumberSpaces(value: number): string {
     .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
+/**
+ * Сума в гривнях: копійки показуємо лише коли вони є, цілі суми лишаємо
+ * без «,00». Округлення до копійки знімає float-шум на кшталт 22090.0000000004.
+ */
+function formatUahAmount(value: number): string {
+  const kopecks = Math.round(Math.abs(value) * 100);
+  if (kopecks === 0) return "0";
+  const whole = Math.floor(kopecks / 100)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const cents = kopecks % 100;
+  const amount =
+    cents === 0 ? whole : `${whole},${String(cents).padStart(2, "0")}`;
+  return value < 0 ? `−${amount}` : amount;
+}
+
 export function formatPlainUah(value: number): string {
-  return `${formatNumberSpaces(value)} ₴`;
+  return `${formatUahAmount(value)} ₴`;
 }
 
 export function formatSignedUah(value: number): string {
-  const rounded = Math.round(value);
-  if (rounded === 0) {
+  if (Math.round(value * 100) === 0) {
     return "0 ₴";
   }
-  const abs = formatNumberSpaces(Math.abs(rounded));
-  return `${rounded < 0 ? "−" : "+"}${abs} ₴`;
+  return `${value < 0 ? "−" : "+"}${formatUahAmount(Math.abs(value))} ₴`;
 }
 
 export function isoToUaDate(iso: string): string {
