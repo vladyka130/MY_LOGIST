@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { decryptAes256Gcm, encryptAes256Gcm } from "@/lib/crypto";
+import {
+  ENCRYPTED_MODEL_FIELDS,
+  decryptAes256Gcm,
+  decryptField,
+  encryptAes256Gcm,
+  encryptField,
+  looksEncrypted,
+} from "@/lib/crypto";
 import {
   appSettingsUpdateSchema,
   counterpartyCreateSchema,
@@ -61,5 +68,41 @@ describe("T07: Шифрування AES-256-GCM та валідатори нал
         paymentTermsDays: 10,
       }).success
     ).toBe(true);
+  });
+
+  it("поля бази, обіцяні AGENTS.md §2 зашифрованими, перелічені явно", () => {
+    expect([...ENCRYPTED_MODEL_FIELDS].sort()).toEqual([
+      "address",
+      "edrpou",
+      "phone",
+    ]);
+    // VIN — @unique: випадковий IV зробив би однакові VIN різними, тож
+    // унікальність і пошук рівністю перестали б працювати.
+    expect(ENCRYPTED_MODEL_FIELDS.has("vin")).toBe(false);
+  });
+
+  it("encryptField ідемпотентний, а decryptField терпимий до рядків без шифрування", () => {
+    const phone = "+380501111111";
+    const once = encryptField(phone);
+
+    expect(looksEncrypted(once)).toBe(true);
+    expect(encryptField(once)).toBe(once);
+    expect(decryptField(once)).toBe(phone);
+
+    // Рядки, наповнені до шифрування, не повинні робити екран помилкою.
+    expect(decryptField(phone)).toBe(phone);
+    expect(decryptField("")).toBe("");
+  });
+
+  it("decryptField повідомляє про причину, коли ключ не той", () => {
+    const foreign = encryptAes256Gcm("тел+380");
+    const saved = process.env.DATA_ENCRYPTION_KEY;
+    process.env.DATA_ENCRYPTION_KEY = "f".repeat(64);
+    try {
+      expect(() => decryptField(foreign)).toThrow("перевірте DATA_ENCRYPTION_KEY");
+    } finally {
+      if (saved === undefined) delete process.env.DATA_ENCRYPTION_KEY;
+      else process.env.DATA_ENCRYPTION_KEY = saved;
+    }
   });
 });

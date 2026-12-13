@@ -71,3 +71,40 @@ export function decryptAes256Gcm(payload: string): string {
   ]);
   return decrypted.toString("utf8");
 }
+
+/**
+ * Поля, які мають лежати в базі зашифрованими (AGENTS.md §2). VIN сюди не
+ * входить: він `@unique`, а випадковий IV робить однакові значення різними,
+ * тож унікальність і пошук рівністю перестали б працювати.
+ */
+export const ENCRYPTED_MODEL_FIELDS: ReadonlySet<string> = new Set([
+  "phone",
+  "address",
+  "edrpou",
+]);
+
+/** Форматами `iv:authTag:ciphertext` — тобто значення, які вже зашифровані. */
+export function looksEncrypted(value: string): boolean {
+  return /^[0-9a-fA-F]{24}:[0-9a-fA-F]{32}:[0-9a-fA-F]{2,}$/.test(value);
+}
+
+/** Ідемпотентне шифрування: повторний виклик не подвоює шар. */
+export function encryptField(value: string): string {
+  return looksEncrypted(value) ? value : encryptAes256Gcm(value);
+}
+
+/**
+ * Розшифровує те, що схоже на наш шифротекст. Старі записи (і файли копій
+ * до появи цього шифрування) лишаються як є, інакше база, наповнена без
+ * ключа, робила б весь екран помилкою.
+ */
+export function decryptField(value: string): string {
+  if (!looksEncrypted(value)) return value;
+  try {
+    return decryptAes256Gcm(value);
+  } catch {
+    throw new Error(
+      "Не вдалося розшифрувати дані з бази: перевірте DATA_ENCRYPTION_KEY"
+    );
+  }
+}

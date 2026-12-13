@@ -9,14 +9,21 @@
  *    що й у застосунку (computeTripTotals), а наприкінці — перевіряються verify().
  * 3) Псевдовипадковість детермінована (фіксований PRNG): кожен прогін дає той
  *    самий набір даних, тому E2E- та інтеграційні тести лишаються стабільними.
+ *    (Рядки в файлі бази відрізняються: IV у шифруванні випадковий, але після
+ *    розшифрування дані ті самі.)
+ * 4) Сид бере той самий клієнт, що й застосунок, тож чутливі поля (телефон,
+ *    адреса, ЄДРПОУ) потрапляють у файл бази зашифрованими, а не відкрито.
  *
  * Запуск: npx prisma db seed  (або npx vite-node prisma/seed.ts)
  */
 import { randomBytes, scryptSync } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
 import { computeTripTotals } from "../src/lib/trips-service";
+import { applyLocalEnvFallback } from "../src/lib/local-env";
+import { prisma } from "../src/lib/prisma";
 
-const prisma = new PrismaClient();
+// `vite-node` не читає .env, а Next — читає. Без ключа сид зашифрував би PII
+// «нульовим» dev-ключем, і застосунок не міг би це прочитати.
+applyLocalEnvFallback(["DATA_ENCRYPTION_KEY"]);
 
 const RNG_SEED = 20261213;
 

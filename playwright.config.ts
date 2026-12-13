@@ -1,27 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { applyLocalEnvFallback, readLocalEnv } from "./src/lib/local-env";
 
 const PROJECT_ROOT = __dirname;
 const DEMO_DB = path.join(PROJECT_ROOT, "prisma", "dev.db");
-
-/** Беремо DATABASE_URL із середовища, а якщо його немає — з .env, як Prisma. */
-function readDatabaseUrl(): string {
-  const fromEnv = process.env.DATABASE_URL?.trim();
-  if (fromEnv) return fromEnv;
-  try {
-    const line = readFileSync(path.join(PROJECT_ROOT, ".env"), "utf8")
-      .split("\n")
-      .map((row) => row.trim())
-      .find((row) => row.startsWith("DATABASE_URL="));
-    return line
-      ? line.slice("DATABASE_URL=".length).replace(/^["']|["']$/g, "")
-      : "";
-  } catch {
-    return "";
-  }
-}
 
 /** SQLite-файл, куди вказує url; для зовнішньої БД (PostgreSQL) — null. */
 function resolveSqliteFile(url: string): string | null {
@@ -37,13 +21,18 @@ function resolveSqliteFile(url: string): string | null {
 // Конфіг перевиконується в кожному процесі воркера, тож рішення про копію
 // приймає головний процес і передає його маркером E2E_DB_COPY — інакше воркери
 // порахують інший порт і вдарять по живому серверу на 3000.
+// Раннер тестів не читає `.env`, а Next читає: без ключа в специ вдалося б
+// записати PII «нульовим» dev-ключем, і сервер на тому ж файлі бази не
+// розшифрував би ці номери. Тому беремо ключ з `.env`, як це робить dev-сервер.
+applyLocalEnvFallback(["DATA_ENCRYPTION_KEY"]);
+
 const marker = process.env.E2E_DB_COPY;
 let isolatedCopy: string | null = null;
 if (marker) {
   isolatedCopy = marker;
   process.env.DATABASE_URL = `file:${marker}`;
 } else if (
-  resolveSqliteFile(readDatabaseUrl()) === DEMO_DB &&
+  resolveSqliteFile(readLocalEnv("DATABASE_URL")) === DEMO_DB &&
   existsSync(DEMO_DB)
 ) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "my-logist-e2e-"));

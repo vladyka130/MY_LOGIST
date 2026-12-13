@@ -3,8 +3,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as GET_EXPORT } from "@/app/api/backup/export/route";
 import { POST as POST_RESTORE } from "@/app/api/backup/restore/route";
 import { hashPassword } from "@/lib/auth";
-import { decryptAes256Gcm } from "@/lib/crypto";
+import { decryptAes256Gcm, looksEncrypted } from "@/lib/crypto";
 import { BACKUP_MAX_JSON_BODY_BYTES } from "@/lib/http";
+import { prisma } from "@/lib/prisma";
 import { RESTORE_RATE_LIMIT, resetRateLimit } from "@/lib/rate-limit";
 import {
   INTEGRATION_DATABASE_URL,
@@ -20,6 +21,8 @@ const OWNER_PASSWORD = "restore-owner-password";
 const ORIGINAL_HASH = hashPassword(OWNER_PASSWORD);
 /** Стабільна адреса для тесту блокування: лічильник невдалих підтвердженнь — на IP. */
 const LOCKOUT_IP = "10.77.9.9";
+/** Телефон «для перевірки leak-у»: у файлі копії його бути не повинно. */
+const DRIVER_PHONE = "+380631234567";
 
 const db = new PrismaClient();
 
@@ -280,6 +283,47 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
       where: { id: "singleton" },
     });
     expect(settings.lastBackupAt).toBe(payload.exportedAt);
+  });
+
+  it("AC06: файл копії несе чутливі поля зашифрованими, а після відновлення вони знов читані", async () => {
+    // Водія створюємо клієнтом застосунку — так, як це робить UI/ API.
+    await prisma.driver.create({
+      data: {
+        id: "drv-secret",
+        fullName: "Водій із копії",
+        phone: DRIVER_PHONE,
+        address: "м. Вінниця, вул. Келецька, 45",
+        salaryScheme: "percent_freight",
+        salaryRate: 12,
+        perDiemRateUah: 500,
+      },
+    });
+
+    const backup = await exportBackup();
+    const drivers = (backup.entities as { drivers: Array<Record<string, string>> })
+      .drivers;
+    const exported = drivers.find((row) => row.id === "drv-secret");
+    expect(exported?.phone).not.toBe(DRIVER_PHONE);
+    expect(looksEncrypted(String(exported?.phone))).toBe(true);
+    expect(JSON.stringify(backup)).not.toContain(DRIVER_PHONE);
+
+    // «Флешка в іншому портативному профілі»: запис зникає, копія лишається.
+    await db.driver.delete({ where: { id: "drv-secret" } });
+    const response = await postRestore({
+      ...backup,
+      confirmPassword: OWNER_PASSWORD,
+    });
+    expect(response.status).toBe(200);
+
+    const stored = await db.driver.findUniqueOrThrow({ where: { id: "drv-secret" } });
+    expect(looksEncrypted(stored.phone)).toBe(true);
+    const viaApp = await prisma.driver.findUniqueOrThrow({
+      where: { id: "drv-secret" },
+    });
+    expect(viaApp.phone).toBe(DRIVER_PHONE);
+    // Старий рядок із відкритим номером після відновлення теж стає шифротекстом.
+    const legacy = await db.driver.findUniqueOrThrow({ where: { id: "drv-a" } });
+    expect(looksEncrypted(legacy.phone)).toBe(true);
   });
 
   it("AC06: відновлення з резервної копії повертає видалені записи та налаштування", async () => {
