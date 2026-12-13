@@ -429,8 +429,8 @@ export default function DashboardPage() {
                       До 5 останніх перевезень за обраний період
                     </p>
                   </div>
-                  <Button variant="secondary" size="sm">
-                    <Link href="/trips">Усі рейси →</Link>
+                  <Button variant="secondary" size="sm" href="/trips">
+                    Усі рейси →
                   </Button>
                 </div>
 

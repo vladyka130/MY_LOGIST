@@ -1,4 +1,5 @@
 import React, { forwardRef } from "react";
+import Link from "next/link";
 import { Loader2 } from "lucide-react";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
@@ -14,6 +15,8 @@ export interface ButtonProps
   loadingText?: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  /** Навігаційна дія: замість <button> рендеримо <a>, щоб не вкладати посилання в кнопку. */
+  href?: string;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -48,11 +51,49 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className = "",
       children,
       type = "button",
+      href,
       ...rest
     },
     ref
   ) {
     const isDisabled = Boolean(disabled || isLoading);
+
+    const classNames = [
+      "inline-flex items-center justify-center gap-2 font-semibold select-none cursor-pointer",
+      "disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none",
+      VARIANT_CLASSES[variant],
+      SIZE_CLASSES[size],
+      SHAPE_CLASSES[shape],
+      isLoading ? "ui-btn-pressed" : "",
+      className,
+    ]
+      .filter(Boolean)
+      .join(" ");
+
+    const content = isLoading ? (
+      <>
+        <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+        <span>{loadingText}</span>
+      </>
+    ) : (
+      <>
+        {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
+        <span>{children}</span>
+        {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
+      </>
+    );
+
+    if (href) {
+      return (
+        <Link
+          href={href}
+          aria-disabled={isDisabled || undefined}
+          className={classNames}
+        >
+          {content}
+        </Link>
+      );
+    }
 
     return (
       <button
@@ -60,31 +101,10 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         disabled={isDisabled}
         aria-busy={isLoading || undefined}
-        className={[
-          "inline-flex items-center justify-center gap-2 font-semibold select-none cursor-pointer",
-          "disabled:opacity-60 disabled:cursor-not-allowed disabled:transform-none",
-          VARIANT_CLASSES[variant],
-          SIZE_CLASSES[size],
-          SHAPE_CLASSES[shape],
-          isLoading ? "ui-btn-pressed" : "",
-          className,
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        className={classNames}
         {...rest}
       >
-        {isLoading ? (
-          <>
-            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-            <span>{loadingText}</span>
-          </>
-        ) : (
-          <>
-            {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
-            <span>{children}</span>
-            {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
-          </>
-        )}
+        {content}
       </button>
     );
   }
