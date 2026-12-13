@@ -72,6 +72,13 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [
+    // Першою йде звірка: тест говорить саме з тією копією, яку готував
+    // головний процес, а не з живим сервером на іншому порту.
+    {
+      name: "chromium-guard",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: /e2e-db-guard\.spec\.ts/,
+    },
     // Спец «Налаштувань» править спільний рядок appSettings (ставки Ф1/Ф2/Ф3),
     // а решта специв рахує гроші саме за цими ставками, тому ця смуга має
     // завершитися до старту решти, а не йти з нею в паралелі.
@@ -79,12 +86,13 @@ export default defineConfig({
       name: "chromium-settings",
       use: { ...devices["Desktop Chrome"] },
       testMatch: /t07-settings\.spec\.ts/,
+      dependencies: ["chromium-guard"],
     },
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       testMatch: /.*\.spec\.ts/,
-      testIgnore: /t07-settings\.spec\.ts/,
+      testIgnore: [/t07-settings\.spec\.ts/, /e2e-db-guard\.spec\.ts/],
       dependencies: ["chromium-settings"],
     },
   ],

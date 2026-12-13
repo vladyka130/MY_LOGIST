@@ -86,6 +86,12 @@ describe("SEC: middleware — заголовки, same-origin та межі ті
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
   });
 
+  it("SEC: діагностика бази анонімно недоступна", async () => {
+    const response = await call("/api/system/db");
+
+    expect(response.status).toBe(401);
+  });
+
   it("анонімний вхід проходити має, а крос-сайтовий — ні", async () => {
     const legit = await call("/api/auth/login", {
       method: "POST",
