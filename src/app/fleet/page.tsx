@@ -8,14 +8,16 @@ import React, {
   useState,
 } from "react";
 import Link from "next/link";
-import { Archive, Edit3, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, Edit3, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
   Badge,
   Button,
+  ChipGroup,
   EmptyState,
   Input,
   Modal,
+  SearchInput,
   Select,
   TableRowsSkeleton,
   useToast,
@@ -135,6 +137,13 @@ export default function FleetPage() {
   useEffect(() => {
     void fetchVehicles();
   }, [fetchVehicles]);
+
+  const hasActiveFilters = searchQuery.trim() !== "" || statusFilter !== "ALL";
+
+  function resetFilters() {
+    setSearchQuery("");
+    setStatusFilter("ALL");
+  }
 
   const filteredVehicles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -301,30 +310,17 @@ export default function FleetPage() {
       }
     >
       <section className="elev-raised rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="elev-inset p-1 rounded-full flex flex-wrap items-center gap-1 text-xs">
-          {(
-            [
-              { key: "ALL", label: "Усі" },
-              { key: "active", label: "Готові" },
-              { key: "in_trip", label: "У рейсі" },
-              { key: "maintenance", label: "На ТО / ремонті" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setStatusFilter(item.key)}
-              className={[
-                "px-3 py-1 rounded-full transition cursor-pointer",
-                statusFilter === item.key
-                  ? "font-semibold ui-btn-primary"
-                  : "font-medium text-[#5C5850] hover:text-[#262522]",
-              ].join(" ")}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <ChipGroup
+          label="Фільтр за станом ТЗ"
+          items={[
+            { key: "ALL", label: "Усі" },
+            { key: "active", label: "Готові" },
+            { key: "in_trip", label: "У рейсі" },
+            { key: "maintenance", label: "На ТО / ремонті" },
+          ]}
+          value={statusFilter}
+          onChange={(key) => setStatusFilter(key as VehicleStatus)}
+        />
 
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <label className="flex items-center gap-2 text-xs font-medium text-[#5C5850] cursor-pointer">
@@ -338,13 +334,11 @@ export default function FleetPage() {
           </label>
 
           <div className="w-full sm:w-64">
-            <Input
-              pill
+            <SearchInput
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Пошук номера, марки, VIN..."
-              aria-label="Пошук ТЗ"
-              leftIcon={<Search className="w-4 h-4" />}
+              ariaLabel="Пошук ТЗ"
             />
           </div>
         </div>
@@ -366,21 +360,22 @@ export default function FleetPage() {
         ) : filteredVehicles.length === 0 ? (
           <EmptyState
             compact
-            title="Транспортних засобів не знайдено"
-            description="Змініть параметри пошуку або додайте перший тягач до автопарку."
-            actionLabel={
-              searchQuery || statusFilter !== "ALL"
-                ? "Скинути фільтри"
-                : "+ Додати ТЗ"
+            title={
+              hasActiveFilters
+                ? "За обраними фільтрами ТЗ не знайдено"
+                : "Транспортних засобів ще немає"
             }
-            onAction={() => {
-              if (searchQuery || statusFilter !== "ALL") {
-                setSearchQuery("");
-                setStatusFilter("ALL");
-              } else {
-                openCreateModal();
-              }
-            }}
+            description={
+              hasActiveFilters
+                ? "Змініть фільтри або скиньте їх, щоб побачити весь автопарк."
+                : "Додайте перший тягач — пробіг, норми пального та історія ремонтів обліковуватимуться автоматично."
+            }
+            actionLabel={hasActiveFilters ? undefined : "+ Додати ТЗ"}
+            onAction={hasActiveFilters ? undefined : openCreateModal}
+            secondaryActionLabel={
+              hasActiveFilters ? "Скинути фільтри" : undefined
+            }
+            onSecondaryAction={hasActiveFilters ? resetFilters : undefined}
           />
         ) : (
           <div className="overflow-x-auto">

@@ -8,14 +8,16 @@ import React, {
   useState,
 } from "react";
 import Link from "next/link";
-import { Archive, Edit3, Plus, Search, Trash2 } from "lucide-react";
+import { Archive, Edit3, Plus, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
   Badge,
   Button,
+  ChipGroup,
   EmptyState,
   Input,
   Modal,
+  SearchInput,
   Select,
   TableRowsSkeleton,
   useToast,
@@ -152,6 +154,13 @@ export default function DriversPage() {
   useEffect(() => {
     void fetchDrivers();
   }, [fetchDrivers]);
+
+  const hasActiveFilters = searchQuery.trim() !== "" || statusFilter !== "ALL";
+
+  function resetFilters() {
+    setSearchQuery("");
+    setStatusFilter("ALL");
+  }
 
   const filteredDrivers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -296,30 +305,17 @@ export default function DriversPage() {
       }
     >
       <section className="elev-raised rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="elev-inset p-1 rounded-full flex flex-wrap items-center gap-1 text-xs">
-          {(
-            [
-              { key: "ALL", label: "Усі" },
-              { key: "available", label: "Вільні" },
-              { key: "in_trip", label: "У рейсі" },
-              { key: "vacation", label: "Відпустка" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setStatusFilter(item.key)}
-              className={[
-                "px-3 py-1 rounded-full transition cursor-pointer",
-                statusFilter === item.key
-                  ? "font-semibold ui-btn-primary"
-                  : "font-medium text-[#5C5850] hover:text-[#262522]",
-              ].join(" ")}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <ChipGroup
+          label="Фільтр за станом водія"
+          items={[
+            { key: "ALL", label: "Усі" },
+            { key: "available", label: "Вільні" },
+            { key: "in_trip", label: "У рейсі" },
+            { key: "vacation", label: "Відпустка" },
+          ]}
+          value={statusFilter}
+          onChange={(key) => setStatusFilter(key as DriverStatus)}
+        />
 
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <label className="flex items-center gap-2 text-xs font-medium text-[#5C5850] cursor-pointer">
@@ -333,13 +329,11 @@ export default function DriversPage() {
           </label>
 
           <div className="w-full sm:w-64">
-            <Input
-              pill
+            <SearchInput
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Пошук ПІБ, телефону, тягача..."
-              aria-label="Пошук водіїв"
-              leftIcon={<Search className="w-4 h-4" />}
+              ariaLabel="Пошук водіїв"
             />
           </div>
         </div>
@@ -361,21 +355,22 @@ export default function DriversPage() {
         ) : filteredDrivers.length === 0 ? (
           <EmptyState
             compact
-            title="Водіїв не знайдено"
-            description="Змініть фільтри пошуку або додайте нового водія до автопарку."
-            actionLabel={
-              searchQuery || statusFilter !== "ALL"
-                ? "Скинути фільтри"
-                : "+ Додати водія"
+            title={
+              hasActiveFilters
+                ? "За обраними фільтрами водіїв не знайдено"
+                : "Водіїв ще немає"
             }
-            onAction={() => {
-              if (searchQuery || statusFilter !== "ALL") {
-                setSearchQuery("");
-                setStatusFilter("ALL");
-              } else {
-                openCreateModal();
-              }
-            }}
+            description={
+              hasActiveFilters
+                ? "Змініть фільтри або скиньте їх, щоб побачити всіх водіїв автопарку."
+                : "Додайте першого водія — рейси, ЗП та добові розрахуються автоматично."
+            }
+            actionLabel={hasActiveFilters ? undefined : "+ Додати водія"}
+            onAction={hasActiveFilters ? undefined : openCreateModal}
+            secondaryActionLabel={
+              hasActiveFilters ? "Скинути фільтри" : undefined
+            }
+            onSecondaryAction={hasActiveFilters ? resetFilters : undefined}
           />
         ) : (
           <div className="overflow-x-auto">

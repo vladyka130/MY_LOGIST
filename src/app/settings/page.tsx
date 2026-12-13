@@ -8,7 +8,6 @@ import {
   Edit3,
   KeyRound,
   Plus,
-  Search,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -19,6 +18,7 @@ import {
   EmptyState,
   Input,
   Modal,
+  SearchInput,
   Select,
   TableRowsSkeleton,
   useToast,
@@ -425,6 +425,12 @@ export default function SettingsPage() {
     }
   }
 
+  const hasActiveCpFilters = cpSearch.trim() !== "";
+
+  function resetCpFilters() {
+    setCpSearch("");
+  }
+
   const filteredCounterparties = counterparties.filter((c) => {
     const q = cpSearch.trim().toLowerCase();
     if (!q) return true;
@@ -555,13 +561,11 @@ export default function SettingsPage() {
                   Показувати архівні
                 </label>
                 <div className="w-full sm:w-56">
-                  <Input
-                    pill
+                  <SearchInput
                     value={cpSearch}
                     onChange={(e) => setCpSearch(e.target.value)}
                     placeholder="Пошук замовника..."
-                    aria-label="Пошук замовника"
-                    leftIcon={<Search className="w-4 h-4" />}
+                    ariaLabel="Пошук замовника"
                   />
                 </div>
                 <Button
@@ -578,10 +582,22 @@ export default function SettingsPage() {
             {filteredCounterparties.length === 0 ? (
               <EmptyState
                 compact
-                title="Замовників не знайдено"
-                description="Додайте першого замовника або змініть параметри пошуку."
-                actionLabel="Додати замовника"
-                onAction={openCreateCp}
+                title={
+                  hasActiveCpFilters
+                    ? "За обраними фільтрами замовників не знайдено"
+                    : "Замовників ще немає"
+                }
+                description={
+                  hasActiveCpFilters
+                    ? "Змініть пошук або скиньте його, щоб побачити весь довідник замовників."
+                    : "Додайте першого замовника — форма оплати та відстрочка підтягуватимуться у рейсах."
+                }
+                actionLabel={hasActiveCpFilters ? undefined : "Додати замовника"}
+                onAction={hasActiveCpFilters ? undefined : openCreateCp}
+                secondaryActionLabel={
+                  hasActiveCpFilters ? "Скинути фільтри" : undefined
+                }
+                onSecondaryAction={hasActiveCpFilters ? resetCpFilters : undefined}
               />
             ) : (
               <div className="overflow-x-auto">
