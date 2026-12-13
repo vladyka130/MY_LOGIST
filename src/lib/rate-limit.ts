@@ -5,6 +5,10 @@
 export const LOGIN_RATE_LIMIT = 20;
 export const LOGIN_RATE_WINDOW_MS = 15 * 60 * 1000;
 
+/** Відновлення затирає всю базу, тому підтвердження паролем лімітується жорсткіше. */
+export const RESTORE_RATE_LIMIT = 5;
+export const RESTORE_RATE_WINDOW_MS = 15 * 60 * 1000;
+
 const MAX_TRACKED_KEYS = 500;
 
 const failures = new Map<string, number[]>();

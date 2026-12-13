@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { verifyPassword } from "@/lib/auth";
 import { decryptAes256Gcm } from "@/lib/crypto";
 import {
   BACKUP_MAX_JSON_BODY_BYTES,
@@ -8,6 +9,15 @@ import {
   readJsonBody,
 } from "@/lib/http";
 import { prisma } from "@/lib/prisma";
+import {
+  checkRateLimit,
+  clientIp,
+  formatRetryAfter,
+  registerFailure,
+  resetRateLimit,
+  RESTORE_RATE_LIMIT,
+  RESTORE_RATE_WINDOW_MS,
+} from "@/lib/rate-limit";
 
 /** Формат файлу резервної копії, який цей застосунок уміє відновлювати. */
 const SUPPORTED_BACKUP_VERSION = "1.0";
@@ -157,6 +167,8 @@ const transactionSchema = z.object({
 const backupFileSchema = z.object({
   version: text,
   exportedAt: isoDateTime,
+  /** Поза самим форматом копії: без нього відновлення не виконується. */
+  confirmPassword: z.string().optional(),
   entities: z.object({
     appSettings: z.object({
       id: z.literal("singleton"),
@@ -282,6 +294,80 @@ export async function POST(request: Request) {
       }
       throw error;
     }
+
+    // Відновлення замінює всі таблиці й може підставити чужий хеш пароля,
+    // тому перша перевірка — поточний пароль власника, а вже потім формат копії.
+    const limitKey = `restore:${clientIp(request.headers)}`;
+    const gate = checkRateLimit(
+      limitKey,
+      RESTORE_RATE_LIMIT,
+      RESTORE_RATE_WINDOW_MS
+    );
+    if (!gate.allowed) {
+      return NextResponse.json(
+        {
+          error: `Забагато невдалих спроб підтвердження. Спробуйте ще раз через ${formatRetryAfter(gate.retryAfterMs)} хв.`,
+        },
+        {
+          status: 429,
+          headers: { "retry-after": String(Math.ceil(gate.retryAfterMs / 1000)) },
+        }
+      );
+    }
+
+    const confirmPassword =
+      typeof body === "object" && body !== null
+        ? (body as { confirmPassword?: unknown }).confirmPassword
+        : undefined;
+    if (typeof confirmPassword !== "string" || confirmPassword.length === 0) {
+      return NextResponse.json(
+        {
+          error: "Підтвердіть відновлення поточним паролем власника",
+          fieldErrors: {
+            confirmPassword: "Введіть поточний пароль власника",
+          },
+        },
+        { status: 400 }
+      );
+    }
+
+    const currentSettings = await prisma.appSettings.findUnique({
+      where: { id: "singleton" },
+      select: { authPasswordHash: true },
+    });
+    if (
+      !currentSettings ||
+      !verifyPassword(confirmPassword, currentSettings.authPasswordHash)
+    ) {
+      const afterFailure = registerFailure(
+        limitKey,
+        RESTORE_RATE_LIMIT,
+        RESTORE_RATE_WINDOW_MS
+      );
+      const blocked = !afterFailure.allowed;
+      return NextResponse.json(
+        {
+          error: blocked
+            ? `Забагато невдалих спроб підтвердження. Спробуйте ще раз через ${formatRetryAfter(afterFailure.retryAfterMs)} хв.`
+            : "Пароль не підходить — відновлення скасовано, база не змінена",
+          fieldErrors: blocked
+            ? undefined
+            : { confirmPassword: "Пароль не підходить" },
+        },
+        {
+          status: blocked ? 429 : 403,
+          headers: blocked
+            ? {
+                "retry-after": String(
+                  Math.ceil(afterFailure.retryAfterMs / 1000)
+                ),
+              }
+            : undefined,
+        }
+      );
+    }
+    resetRateLimit(limitKey);
+
     const declaredVersion =
       typeof body === "object" && body !== null
         ? (body as { version?: unknown }).version

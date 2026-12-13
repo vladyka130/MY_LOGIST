@@ -76,6 +76,70 @@ test.describe("T07: Налаштування (/settings), довідник за�
     expect(after?.lastBackupAt).not.toBe(before?.lastBackupAt);
   });
 
+  test("T07 (AC06): Відновлення з копії блокується без поточного пароля власника", async ({
+    page,
+  }) => {
+    await loginAsOwner(page);
+    await page.goto("/settings");
+
+    const downloadPromise = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: "Завантажити резервну копію БД" })
+      .click();
+    const download = await downloadPromise;
+    const backupPath = await download.path();
+    expect(backupPath).not.toBeNull();
+    const buffer = await readFile(backupPath!);
+
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.getByText("Відновити з JSON").click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+      name: "my-logist-backup.json",
+      mimeType: "application/json",
+      buffer,
+    });
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const confirm = dialog.getByRole("button", {
+      name: "Підтвердити відновлення",
+    });
+    await expect(confirm).toBeDisabled();
+
+    await dialog
+      .getByLabel("Поточний пароль власника")
+      .fill("wrong-owner-password");
+    await expect(confirm).toBeEnabled();
+
+    const responsePromise = page.waitForResponse(
+      (res) =>
+        res.url().endsWith("/api/backup/restore") &&
+        res.request().method() === "POST"
+    );
+    await confirm.click();
+    const response = await responsePromise;
+    // 403 — пароль не підходить; 429 — лічильник невдалих підтверджень ще з
+    // попереднього запуску проти цього ж dev-сервера. Відновлення забране в
+    // обох випадках, тож обидва статуси тут вважаються захистом.
+    expect([403, 429]).toContain(response.status());
+
+    await expect(
+      dialog.getByText(/Пароль не підходить|Забагато невдалих спроб/)
+    ).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await expect(
+      page.getByText("Базу даних успішно відновлено з резервної копії")
+    ).toHaveCount(0);
+
+    await dialog.getByRole("button", { name: "Скасувати" }).click();
+    await expect(dialog).toBeHidden();
+    // Цілісність таблиць після відмови доведено інтеграційними тестами; тут
+    // перевіряємо, що невдала спроба не спорожнила журнали в реальному застосунку.
+    expect(await prisma.trip.count()).toBeGreaterThan(0);
+    expect(await prisma.financialTransaction.count()).toBeGreaterThan(0);
+  });
+
   test("T07: Зміна ставки Ф2 та додавання/видалення замовника в довіднику", async ({
     page,
   }) => {

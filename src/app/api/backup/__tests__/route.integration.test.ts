@@ -2,15 +2,20 @@ import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { GET as GET_EXPORT } from "@/app/api/backup/export/route";
 import { POST as POST_RESTORE } from "@/app/api/backup/restore/route";
+import { hashPassword } from "@/lib/auth";
 import { decryptAes256Gcm } from "@/lib/crypto";
 import { BACKUP_MAX_JSON_BODY_BYTES } from "@/lib/http";
+import { RESTORE_RATE_LIMIT, resetRateLimit } from "@/lib/rate-limit";
 import {
   INTEGRATION_DATABASE_URL,
   INTEGRATION_SETTINGS_MARKER,
 } from "../../../../../vitest.integration.setup";
 
 const RESTORE_URL = "http://localhost/api/backup/restore";
-const ORIGINAL_HASH = "plain-test-hash";
+const OWNER_PASSWORD = "restore-owner-password";
+const ORIGINAL_HASH = hashPassword(OWNER_PASSWORD);
+/** Стабільна адреса для тесту блокування: лічильник невдалих підтвердженнь — на IP. */
+const LOCKOUT_IP = "10.77.9.9";
 
 const db = new PrismaClient();
 
@@ -163,6 +168,49 @@ async function exportBackup(): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 
+let restoreIpSeed = 0;
+
+/**
+ * Лімічник підтвердження відновлення прив'язаний до IP, тому кожен виклик за
+ * замовчуванням отримує свою адресу — інакше тести блокували б одне одного.
+ */
+async function postRestore(
+  payload: unknown,
+  ip = `10.77.0.${++restoreIpSeed}`
+): Promise<Response> {
+  return POST_RESTORE(
+    new Request(RESTORE_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-forwarded-for": ip,
+      },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+/** Стан «база вже зіпсована», щоб перевірити, що невдале відновлення її не чіпає. */
+async function spoilDatabase(): Promise<void> {
+  await db.trip.deleteMany();
+  await db.appSettings.update({
+    where: { id: "singleton" },
+    data: { companyName: "Назва після правок", taxRateF1Percent: 99 },
+  });
+}
+
+async function expectDatabaseUntouched(): Promise<void> {
+  expect(await db.trip.count()).toBe(0);
+  expect(await db.vehicle.count()).toBe(1);
+  expect(await db.financialTransaction.count()).toBe(2);
+  const settings = await db.appSettings.findUniqueOrThrow({
+    where: { id: "singleton" },
+  });
+  expect(settings.companyName).toBe("Назва після правок");
+  expect(settings.taxRateF1Percent).toBe(99);
+  expect(settings.authPasswordHash).toBe(ORIGINAL_HASH);
+}
+
 describe("T13 (інтеграція, ізольована БД): /api/backup — резервні копії", () => {
   beforeAll(async () => {
     if (process.env.DATABASE_URL !== INTEGRATION_DATABASE_URL) {
@@ -173,6 +221,7 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
   });
 
   beforeEach(async () => {
+    resetRateLimit(`restore:${LOCKOUT_IP}`);
     await resetDatabase();
   });
 
@@ -238,13 +287,10 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
       data: { companyName: "Змінена назва", taxRateF1Percent: 99 },
     });
 
-    const response = await POST_RESTORE(
-      new Request(RESTORE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(backup),
-      })
-    );
+    const response = await postRestore({
+      ...backup,
+      confirmPassword: OWNER_PASSWORD,
+    });
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -266,13 +312,11 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
 
   it("AC06: копія невідомої версії відхиляється (400) з поясненням", async () => {
     const backup = await exportBackup();
-    const response = await POST_RESTORE(
-      new Request(RESTORE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...backup, version: "2.0" }),
-      })
-    );
+    const response = await postRestore({
+      ...backup,
+      version: "2.0",
+      confirmPassword: OWNER_PASSWORD,
+    });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
@@ -288,13 +332,10 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
     const entities = backup.entities as { vehicles: unknown[] };
     entities.vehicles = [];
 
-    const response = await POST_RESTORE(
-      new Request(RESTORE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(backup),
-      })
-    );
+    const response = await postRestore({
+      ...backup,
+      confirmPassword: OWNER_PASSWORD,
+    });
 
     expect(response.status).toBe(400);
     const body = await response.json();
@@ -315,13 +356,10 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
       startDate: "20.11.2026",
     }));
 
-    const response = await POST_RESTORE(
-      new Request(RESTORE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(backup),
-      })
-    );
+    const response = await postRestore({
+      ...backup,
+      confirmPassword: OWNER_PASSWORD,
+    });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
@@ -330,14 +368,75 @@ describe("T13 (інтеграція, ізольована БД): /api/backup —
     expect(await db.trip.count()).toBe(1);
   });
 
-  it("AC06: файл із некоректним форматом відхиляється (400)", async () => {
-    const response = await POST_RESTORE(
-      new Request(RESTORE_URL, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ foo: "bar" }),
-      })
+  it("AC06 SEC: відновлення без пароля власника відхиляється (400) до змін у БД", async () => {
+    const backup = await exportBackup();
+    await spoilDatabase();
+
+    const response = await postRestore(backup);
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: "Підтвердіть відновлення поточним паролем власника",
+      fieldErrors: { confirmPassword: "Введіть поточний пароль власника" },
+    });
+    await expectDatabaseUntouched();
+  });
+
+  it("AC06 SEC: невірний пароль скасовує відновлення (403), база лишається цілою", async () => {
+    const backup = await exportBackup();
+    await spoilDatabase();
+
+    const response = await postRestore({
+      ...backup,
+      confirmPassword: "wrong-owner-password",
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: "Пароль не підходить — відновлення скасовано, база не змінена",
+      fieldErrors: { confirmPassword: "Пароль не підходить" },
+    });
+    await expectDatabaseUntouched();
+  });
+
+  it("AC06 SEC: послідовні невдалі підтвердження блокуються (429) навіть із правильним паролем", async () => {
+    const backup = await exportBackup();
+    await spoilDatabase();
+
+    // Остання невдала спроба вичерпує бюджет і вже відповідає блокуванням.
+    for (let attempt = 1; attempt < RESTORE_RATE_LIMIT; attempt++) {
+      const blocked = await postRestore(
+        { ...backup, confirmPassword: "wrong-owner-password" },
+        LOCKOUT_IP
+      );
+      expect(blocked.status).toBe(403);
+    }
+
+    const exhausted = await postRestore(
+      { ...backup, confirmPassword: "wrong-owner-password" },
+      LOCKOUT_IP
     );
+    expect(exhausted.status).toBe(429);
+    expect(Number(exhausted.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect((await exhausted.json()).error).toContain(
+      "Забагато невдалих спроб підтвердження"
+    );
+
+    const limited = await postRestore(
+      { ...backup, confirmPassword: OWNER_PASSWORD },
+      LOCKOUT_IP
+    );
+    expect(limited.status).toBe(429);
+    await expectDatabaseUntouched();
+
+    resetRateLimit(`restore:${LOCKOUT_IP}`);
+  });
+
+  it("AC06: файл із некоректним форматом відхиляється (400)", async () => {
+    const response = await postRestore({
+      foo: "bar",
+      confirmPassword: OWNER_PASSWORD,
+    });
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({

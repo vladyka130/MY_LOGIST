@@ -119,6 +119,10 @@ export default function SettingsPage() {
   const [isExporting, setIsExporting] = useState(false);
   const [restoreJson, setRestoreJson] = useState<unknown>(null);
   const [restoreFileName, setRestoreFileName] = useState<string | null>(null);
+  const [restorePassword, setRestorePassword] = useState("");
+  const [restorePasswordError, setRestorePasswordError] = useState<
+    string | null
+  >(null);
   const [isRestoring, setIsRestoring] = useState(false);
 
   const fetchAll = useCallback(async () => {
@@ -355,6 +359,13 @@ export default function SettingsPage() {
     }
   }
 
+  function clearRestoreDraft() {
+    setRestoreFileName(null);
+    setRestoreJson(null);
+    setRestorePassword("");
+    setRestorePasswordError(null);
+  }
+
   function handleRestoreFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
@@ -364,6 +375,8 @@ export default function SettingsPage() {
         const parsed = JSON.parse(String(reader.result)) as unknown;
         setRestoreJson(parsed);
         setRestoreFileName(file.name);
+        setRestorePassword("");
+        setRestorePasswordError(null);
       } catch {
         showToast("Обраний файл не є валідним JSON-бекапом", "error");
       }
@@ -375,22 +388,31 @@ export default function SettingsPage() {
   async function handleConfirmRestore() {
     if (!restoreJson) return;
     setIsRestoring(true);
+    setRestorePasswordError(null);
     try {
       const res = await fetch("/api/backup/restore", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(restoreJson),
+        body: JSON.stringify({
+          ...(restoreJson as Record<string, unknown>),
+          confirmPassword: restorePassword,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         message?: string;
         error?: string;
+        fieldErrors?: { confirmPassword?: string };
       };
       if (!res.ok) {
+        setRestorePasswordError(
+          data.fieldErrors?.confirmPassword ??
+            data.error ??
+            "Помилка відновлення БД"
+        );
         showToast(data.error ?? "Помилка відновлення БД", "error");
         return;
       }
-      setRestoreJson(null);
-      setRestoreFileName(null);
+      clearRestoreDraft();
       showToast(
         data.message ?? "Базу даних успішно відновлено з резервної копії",
         "success"
@@ -910,10 +932,7 @@ export default function SettingsPage() {
 
       <Modal
         isOpen={Boolean(restoreFileName)}
-        onClose={() => {
-          setRestoreFileName(null);
-          setRestoreJson(null);
-        }}
+        onClose={clearRestoreDraft}
         title="Відновлення бази даних із бекапу"
         maxWidth="sm"
       >
@@ -923,19 +942,26 @@ export default function SettingsPage() {
             <strong className="text-[#262522]">{restoreFileName}</strong>.
             Продовжити?
           </p>
+          <Input
+            type="password"
+            label="Поточний пароль власника"
+            value={restorePassword}
+            onChange={(event) => {
+              setRestorePassword(event.target.value);
+              if (restorePasswordError) setRestorePasswordError(null);
+            }}
+            error={restorePasswordError ?? undefined}
+            helperText="Відновлення скасуємо, якщо пароль не підходить. База лишиться без змін."
+            autoComplete="current-password"
+          />
           <div className="flex justify-end gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setRestoreFileName(null);
-                setRestoreJson(null);
-              }}
-            >
+            <Button variant="secondary" onClick={clearRestoreDraft}>
               Скасувати
             </Button>
             <Button
               variant="danger"
               isLoading={isRestoring}
+              disabled={restorePassword.length === 0}
               onClick={() => void handleConfirmRestore()}
             >
               Підтвердити відновлення
