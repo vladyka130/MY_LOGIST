@@ -92,8 +92,20 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
       testMatch: /.*\.spec\.ts/,
-      testIgnore: [/t07-settings\.spec\.ts/, /e2e-db-guard\.spec\.ts/],
+      testIgnore: [
+        /t07-settings\.spec\.ts/,
+        /e2e-db-guard\.spec\.ts/,
+        /ac-responsive\.spec\.ts/,
+      ],
       dependencies: ["chromium-settings"],
+    },
+    // Вузький екран окремою смугою: на десктопі contract адаптиву не
+    // перевіряється взагалі, бо колони вміщаються без прокрутки.
+    {
+      name: "chromium-mobile",
+      use: { ...devices["Pixel 7"] },
+      testMatch: /ac-responsive\.spec\.ts/,
+      dependencies: ["chromium"],
     },
   ],
   webServer: {
