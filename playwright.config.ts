@@ -12,9 +12,20 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [
+    // Спец «Налаштувань» править спільний рядок appSettings (ставки Ф1/Ф2/Ф3),
+    // а решта специв рахує гроші саме за цими ставками, тому ця смуга має
+    // завершитися до старту решти, а не йти з нею в паралелі.
+    {
+      name: "chromium-settings",
+      use: { ...devices["Desktop Chrome"] },
+      testMatch: /t07-settings\.spec\.ts/,
+    },
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+      testMatch: /.*\.spec\.ts/,
+      testIgnore: /t07-settings\.spec\.ts/,
+      dependencies: ["chromium-settings"],
     },
   ],
   webServer: {
