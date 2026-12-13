@@ -8,14 +8,17 @@ import React, {
   useState,
 } from "react";
 import Link from "next/link";
-import { Edit3, Plus, Search } from "lucide-react";
+import { Edit3, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { TripFormModal } from "@/components/trips/TripFormModal";
 import {
   Badge,
   Button,
+  ChipGroup,
   EmptyState,
   Input,
+  KpiCard,
+  SearchInput,
   Select,
   TableRowsSkeleton,
   useToast,
@@ -104,70 +107,6 @@ const PAYMENT_FORM_FILTER: ReadonlyArray<{
   { key: "F2", label: "Ф2" },
   { key: "F3", label: "Ф3" },
 ];
-
-function ChipGroup({
-  label,
-  items,
-  value,
-  onChange,
-}: {
-  label: string;
-  items: ReadonlyArray<{ key: string; label: string }>;
-  value: string;
-  onChange: (key: string) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="elev-inset p-1 rounded-full flex flex-wrap items-center gap-1 text-xs"
-    >
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          aria-pressed={value === item.key}
-          onClick={() => onChange(item.key)}
-          className={[
-            "px-3 py-1 rounded-full transition cursor-pointer",
-            value === item.key
-              ? "font-semibold ui-btn-primary"
-              : "font-medium text-[#5C5850] hover:text-[#262522]",
-          ].join(" ")}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function KpiCard({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  tone?: string;
-}) {
-  return (
-    <div className="elev-raised rounded-2xl p-4">
-      <div className="text-xs font-medium text-[#5C5850]">{label}</div>
-      <div
-        className={[
-          "mt-1 text-xl font-bold tabular-nums text-[#262522]",
-          tone ?? "",
-        ].join(" ")}
-      >
-        {value}
-      </div>
-      <div className="mt-0.5 text-xs text-[#7A7469] tabular-nums">{hint}</div>
-    </div>
-  );
-}
 
 function referenceOptions<T extends { id: string; isArchived: boolean }>(
   items: ReadonlyArray<T>,
@@ -386,13 +325,11 @@ export default function TripsPage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="col-span-2">
-            <Input
-              pill
+            <SearchInput
               value={filters.search}
               onChange={(e) => setFilter("search", e.target.value)}
               placeholder="Пошук: номер, маршрут, вантаж, тягач, водій..."
-              aria-label="Пошук рейсів"
-              leftIcon={<Search className="w-4 h-4" />}
+              ariaLabel="Пошук рейсів"
             />
           </div>
           <Input

@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  KpiCard,
   KpiCardSkeleton,
   TableRowsSkeleton,
   useToast,
@@ -50,37 +51,6 @@ const EXPENSE_BAR_COLORS: ReadonlyArray<string> = [
   "bg-[#5C5850]",
   "bg-[#9A948A]",
 ];
-
-function KpiCard({
-  testId,
-  label,
-  value,
-  hint,
-  icon,
-  tone = "text-[#262522]",
-}: {
-  testId: string;
-  label: string;
-  value: string;
-  hint: string;
-  icon: React.ReactNode;
-  tone?: string;
-}) {
-  return (
-    <div className="elev-raised rounded-2xl p-4" data-testid={testId}>
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-xs font-medium text-[#5C5850]">{label}</span>
-        <span className="w-8 h-8 rounded-xl elev-inset text-[#355C56] flex items-center justify-center shrink-0">
-          {icon}
-        </span>
-      </div>
-      <div className={["text-xl font-bold tabular-nums", tone].join(" ")}>
-        {value}
-      </div>
-      <div className="mt-0.5 text-xs text-[#7A7469] tabular-nums">{hint}</div>
-    </div>
-  );
-}
 
 export default function DashboardPage() {
   const router = useRouter();

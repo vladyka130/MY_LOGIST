@@ -1,13 +1,17 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { TrendingUp } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import {
   Badge,
   Button,
+  ChipGroup,
   EmptyState,
   Input,
+  KpiCard,
   KpiCardSkeleton,
   Modal,
+  SearchInput,
   Select,
   Skeleton,
   TableRowsSkeleton,
@@ -151,6 +155,61 @@ describe("T01: Базові UI-примітиви My-LOGIST", () => {
     );
     expect(emptyHtml).toContain("За обраними фільтрами записів не знайдено");
     expect(emptyHtml).toContain("Скинути фільтри");
+  });
+
+  it("ChipGroup малює групу фільтрів із позначеним активним чипом", () => {
+    const html = renderToStaticMarkup(
+      <ChipGroup
+        label="Форма оплати"
+        items={[
+          { key: "ALL", label: "Усі" },
+          { key: "F1", label: "Ф1" },
+        ]}
+        value="F1"
+        onChange={() => {}}
+      />
+    );
+    expect(html).toContain('role="group"');
+    expect(html).toContain('aria-label="Форма оплати"');
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("ui-btn-primary");
+    expect((html.match(/aria-pressed="true"/g) ?? []).length).toBe(1);
+  });
+
+  it("KpiCard рендерить мітку, значення та підказку, з іконкою і без неї", () => {
+    const plainHtml = renderToStaticMarkup(
+      <KpiCard label="Рейси" value="20" hint="12 498 км пробігу" />
+    );
+    const iconHtml = renderToStaticMarkup(
+      <KpiCard
+        testId="kpi-trips"
+        label="Рейси за період"
+        value="8 рейсів"
+        hint="Загальний пробіг: 3 785 км"
+        icon={<TrendingUp className="w-4 h-4" />}
+        tone="text-[#355C56]"
+      />
+    );
+    expect(plainHtml).toContain("Рейси");
+    expect(plainHtml).toContain("12 498 км пробігу");
+    expect(plainHtml).toContain("mt-1");
+    expect(iconHtml).toContain('data-testid="kpi-trips"');
+    expect(iconHtml).toContain("mb-1.5");
+    expect(iconHtml).toContain("text-[#355C56]");
+  });
+
+  it("SearchInput рендерить pill-поле пошуку з іконкою лупи та aria-label", () => {
+    const html = renderToStaticMarkup(
+      <SearchInput
+        value="Київ"
+        onChange={() => {}}
+        placeholder="Пошук: номер, маршрут..."
+        ariaLabel="Пошук рейсів"
+      />
+    );
+    expect(html).toContain('aria-label="Пошук рейсів"');
+    expect(html).toContain("rounded-full");
+    expect(html).toContain("Пошук: номер, маршрут...");
   });
 });
 

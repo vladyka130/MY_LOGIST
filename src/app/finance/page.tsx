@@ -8,8 +8,10 @@ import { FinanceOperationModal } from "@/components/finance/FinanceOperationModa
 import {
   Badge,
   Button,
+  ChipGroup,
   EmptyState,
   Input,
+  KpiCard,
   Modal,
   Select,
   TableRowsSkeleton,
@@ -93,72 +95,6 @@ const CATEGORY_FILTER: ReadonlyArray<SelectOption> = [
     [TransactionCategory, string]
   >).map(([value, label]) => ({ value, label })),
 ];
-
-function ChipGroup({
-  label,
-  items,
-  value,
-  onChange,
-}: {
-  label: string;
-  items: ReadonlyArray<{ key: string; label: string }>;
-  value: string;
-  onChange: (key: string) => void;
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className="elev-inset p-1 rounded-full flex flex-wrap items-center gap-1 text-xs"
-    >
-      {items.map((item) => (
-        <button
-          key={item.key}
-          type="button"
-          aria-pressed={value === item.key}
-          onClick={() => onChange(item.key)}
-          className={[
-            "px-3 py-1 rounded-full transition cursor-pointer",
-            value === item.key
-              ? "font-semibold ui-btn-primary"
-              : "font-medium text-[#5C5850] hover:text-[#262522]",
-          ].join(" ")}
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function KpiCard({
-  testId,
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  testId: string;
-  label: string;
-  value: string;
-  hint: string;
-  tone?: string;
-}) {
-  return (
-    <div className="elev-raised rounded-2xl p-4" data-testid={testId}>
-      <div className="text-xs font-medium text-[#5C5850]">{label}</div>
-      <div
-        className={[
-          "mt-1 text-xl font-bold tabular-nums text-[#262522]",
-          tone ?? "",
-        ].join(" ")}
-      >
-        {value}
-      </div>
-      <div className="mt-0.5 text-xs text-[#7A7469] tabular-nums">{hint}</div>
-    </div>
-  );
-}
 
 function referenceOptions<T extends { id: string; isArchived: boolean }>(
   items: ReadonlyArray<T>,

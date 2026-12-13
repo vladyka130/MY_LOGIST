@@ -40,3 +40,13 @@ export {
 } from "./Skeleton";
 
 export { EmptyState, type EmptyStateProps } from "./EmptyState";
+
+export {
+  ChipGroup,
+  type ChipGroupItem,
+  type ChipGroupProps,
+} from "./ChipGroup";
+
+export { KpiCard, type KpiCardProps } from "./KpiCard";
+
+export { SearchInput, type SearchInputProps } from "./SearchInput";
