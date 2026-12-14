@@ -30,3 +30,22 @@ npm test (Vitest) — 8 passed.
 Оновлення (база даних, тести) AGENTS.md
 
 ЗРОБИЛЕНО T02 та  протестовано. 
+
+
+адачу T04 виконано, усі тести та перевірки зелені, зміни зафіксовано в Git:
+
+Що реалізовано
+Паролі та сесії (auth.ts, session.ts):
+хешування та перевірка пароля власника через scrypt (node:crypto) із випадковою сіллю та timingSafeEqual;
+підпис і верифікація HMAC-SHA256 токена (Edge-сумісний Web Crypto) із HttpOnly, SameSite=Lax cookie my_logist_session.
+Auth API:
+POST /api/auth/login (route.ts) — перевіряє пароль у AppSettings (Zod + scrypt), повертає 401 із текстом «Невірний пароль. Спробуйте ще раз» або встановлює сесійний cookie;
+POST /api/auth/logout (route.ts) — очищує cookie сесії;
+GET /api/auth/me (route.ts) — перевіряє поточну сесію.
+Захист маршрутів (middleware.ts): перенаправляє неавторизовані запити на /login (зокрема /, /finance, /trips, /fleet, /drivers, /settings) та повертає 401 на захищені /api/*.
+Сторінка входу (login/page.tsx) та кнопка «Вихід» (AppPreviewShell.tsx): форма входу з перемикачем видимості пароля, очищенням поля при помилці й реальним виходом із сесії.
+
+## Оновлення: Домашнє завдання з інтерфейсу та поточний стан проєкту
+Виконано домашнє завдання з інтерфейсу та E2E-покриття: зафіксовано специфікацію форми рейсу в `docs/FORMS.md`, винесено перевикористовувані компоненти `ChipGroup`, `KpiCard` і `SearchInput` у `src/components/ui/`, розділено порожні стани для Парка, Водіїв і Замовників, додано розділ §9 «Інтерфейс» у `AGENTS.md` та скріншоти реальних екранів у `docs/design/`, а також покрито сценарії тестами Playwright (`tests/homework-forms.spec.ts`, `tests/homework-filters.spec.ts`).
+
+Загальний стан проєкту: усі задачі MVP (`T01–T13`) реалізовано, перевірки зелені (`npm run lint`, `npx tsc --noEmit`, `npm run build`, Vitest `173/173`, Playwright `65/65` за журналом у `docs/HOMEWORK.md`), зміни зафіксовано й відправлено в `origin/main`.
