@@ -23,7 +23,7 @@ export function ErrorState({
     <div role="alert">
       <EmptyState
         icon={icon ?? <TriangleAlert className="w-7 h-7" />}
-        iconTone="text-[#A85244]"
+        iconTone="text-(--color-danger)"
         title={title}
         description={description}
         actionLabel={actionLabel}

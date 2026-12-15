@@ -28,22 +28,22 @@ const VARIANT_META: Record<
 > = {
   success: {
     label: "Успішно:",
-    labelClass: "text-[#2E4F49]",
+    labelClass: "text-(--color-accent-deep)",
     Icon: Check,
   },
   error: {
     label: "Помилка:",
-    labelClass: "text-[#9C5246]",
+    labelClass: "text-(--color-danger-soft)",
     Icon: X,
   },
   warning: {
     label: "Увага:",
-    labelClass: "text-[#8C6230]",
+    labelClass: "text-(--color-warning-strong)",
     Icon: AlertTriangle,
   },
   info: {
     label: "Інфо:",
-    labelClass: "text-[#5C5850]",
+    labelClass: "text-(--color-text-muted)",
     Icon: Info,
   },
 };
@@ -60,7 +60,7 @@ export function ToastItem({
     <div
       role="status"
       aria-live="polite"
-      className="elev-modal pointer-events-auto px-4 py-3 rounded-xl text-xs text-[#262522] flex items-center justify-between gap-3"
+      className="elev-modal pointer-events-auto px-4 py-3 rounded-xl text-xs text-(--color-text) flex items-center justify-between gap-3"
     >
       <div className="flex items-start gap-2 min-w-0">
         <Icon className={["w-4 h-4 shrink-0 mt-0.5", meta.labelClass].join(" ")} />
@@ -73,7 +73,7 @@ export function ToastItem({
           type="button"
           onClick={onDismiss}
           aria-label="Закрити сповіщення"
-          className="shrink-0 text-[#7A7469] hover:text-[#262522] cursor-pointer"
+          className="shrink-0 text-(--color-text-faint) hover:text-(--color-text) cursor-pointer"
         >
           <X className="w-3.5 h-3.5" />
         </button>

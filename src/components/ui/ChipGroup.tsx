@@ -29,7 +29,7 @@ export function ChipGroup({ label, items, value, onChange }: ChipGroupProps) {
             "px-3 py-1 rounded-full transition cursor-pointer",
             value === item.key
               ? "font-semibold ui-btn-primary"
-              : "font-medium text-[#5C5850] hover:text-[#262522]",
+              : "font-medium text-(--color-text-muted) hover:text-(--color-text)",
           ].join(" ")}
         >
           {item.label}

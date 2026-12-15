@@ -41,17 +41,19 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           htmlFor={inputId}
           className={[
             "block text-xs font-semibold mb-1.5",
-            error ? "text-[#8A4233]" : "text-[#262522]",
+            error ? "text-(--color-danger-deep)" : "text-(--color-text)",
           ].join(" ")}
         >
           {label}
-          {required ? <span className="text-[#A85244] ml-0.5">*</span> : null}
+          {required ? (
+            <span className="text-(--color-danger) ml-0.5">*</span>
+          ) : null}
         </label>
       ) : null}
 
       <div className="relative flex items-center">
         {leftIcon ? (
-          <span className="absolute left-3.5 text-[#7A7469] pointer-events-none flex items-center">
+          <span className="absolute left-3.5 text-(--color-text-faint) pointer-events-none flex items-center">
             {leftIcon}
           </span>
         ) : null}
@@ -65,8 +67,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
             error ? errorId : helperText ? helperId : undefined
           }
           className={[
-            "w-full text-xs sm:text-sm placeholder-[#7A7469]",
-            error ? "ui-field-error text-[#8A4233]" : "ui-field text-[#262522]",
+            "w-full text-xs sm:text-sm placeholder-(--color-text-faint)",
+            error
+              ? "ui-field-error text-(--color-danger-deep)"
+              : "ui-field text-(--color-text)",
             pill ? "rounded-full py-2" : "rounded-xl py-2.5",
             leftIcon ? "pl-9" : "px-3.5",
             rightSlot ? "pr-10" : "pr-3.5",
@@ -79,7 +83,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         />
 
         {rightSlot ? (
-          <span className="absolute right-3 flex items-center text-[#5C5850]">
+          <span className="absolute right-3 flex items-center text-(--color-text-muted)">
             {rightSlot}
           </span>
         ) : null}
@@ -89,12 +93,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <p
           id={errorId}
           role="alert"
-          className="text-xs font-medium text-[#9C5246] mt-1"
+          className="text-xs font-medium text-(--color-danger-soft) mt-1"
         >
           {error}
         </p>
       ) : helperText ? (
-        <p id={helperId} className="text-xs text-[#7A7469] mt-1">
+        <p id={helperId} className="text-xs text-(--color-text-faint) mt-1">
           {helperText}
         </p>
       ) : null}

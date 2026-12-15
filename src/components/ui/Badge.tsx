@@ -16,14 +16,14 @@ export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 }
 
 const BADGE_VARIANTS: Record<BadgeVariant, string> = {
-  default: "bg-[#E5DFD4] text-[#262522]",
-  success: "bg-[#355C56]/15 text-[#2E4F49]",
-  warning: "bg-[#C99B63]/28 text-[#7A5220]",
-  danger: "bg-[#A67562]/22 text-[#8A4233]",
-  archived: "bg-[#DDD6C9] text-[#5C5850]",
-  f1: "bg-[#4A6B82]/15 text-[#355266]",
-  f2: "bg-[#C99B63]/25 text-[#7D5628]",
-  f3: "bg-[#355C56]/15 text-[#2E4F49]",
+  default: "bg-(--color-surface-inset) text-(--color-text)",
+  success: "bg-(--color-accent)/15 text-(--color-accent-deep)",
+  warning: "bg-(--color-warning)/28 text-(--color-warning-text)",
+  danger: "bg-(--color-badge-danger-bg)/22 text-(--color-danger-deep)",
+  archived: "bg-(--color-badge-archived-bg) text-(--color-text-muted)",
+  f1: "bg-(--color-info)/15 text-(--color-info-deep)",
+  f2: "bg-(--color-warning)/25 text-(--color-warning-deep)",
+  f3: "bg-(--color-accent)/15 text-(--color-accent-deep)",
 };
 
 export function Badge({

@@ -7,9 +7,9 @@ export interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 const SKELETON_VARIANTS: Record<SkeletonVariant, string> = {
-  line: "rounded-lg bg-[#D6CFC2]",
-  pill: "rounded-full bg-[#DFD8CC]",
-  block: "rounded-xl bg-[#D6CFC2]",
+  line: "rounded-lg bg-(--color-border-soft)",
+  pill: "rounded-full bg-(--color-border)",
+  block: "rounded-xl bg-(--color-border-soft)",
   inset: "rounded-xl elev-inset",
 };
 

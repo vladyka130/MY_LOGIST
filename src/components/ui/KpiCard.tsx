@@ -21,9 +21,9 @@ export function KpiCard({
   // Два варіанти шапки повторюють чинну розмітку дашборда і реєстрів,
   // тож об'єднання не змінює пікселі на жодному екрані.
   const valueClassName = icon
-    ? ["text-xl font-bold tabular-nums", tone ?? "text-[#262522]"].join(" ")
+    ? ["text-xl font-bold tabular-nums", tone ?? "text-(--color-text)"].join(" ")
     : [
-        "mt-1 text-xl font-bold tabular-nums text-[#262522]",
+        "mt-1 text-xl font-bold tabular-nums text-(--color-text)",
         tone ?? "",
       ].join(" ");
 
@@ -31,16 +31,16 @@ export function KpiCard({
     <div className="elev-raised rounded-2xl p-4" data-testid={testId}>
       {icon ? (
         <div className="flex items-center justify-between gap-2 mb-1.5">
-          <span className="text-xs font-medium text-[#5C5850]">{label}</span>
-          <span className="w-8 h-8 rounded-xl elev-inset text-[#355C56] flex items-center justify-center shrink-0">
+          <span className="text-xs font-medium text-(--color-text-muted)">{label}</span>
+          <span className="w-8 h-8 rounded-xl elev-inset text-(--color-accent) flex items-center justify-center shrink-0">
             {icon}
           </span>
         </div>
       ) : (
-        <div className="text-xs font-medium text-[#5C5850]">{label}</div>
+        <div className="text-xs font-medium text-(--color-text-muted)">{label}</div>
       )}
       <div className={valueClassName}>{value}</div>
-      <div className="mt-0.5 text-xs text-[#7A7469] tabular-nums">{hint}</div>
+      <div className="mt-0.5 text-xs text-(--color-text-faint) tabular-nums">{hint}</div>
     </div>
   );
 }

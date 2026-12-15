@@ -23,7 +23,7 @@ export function EmptyState({
   secondaryActionLabel,
   onSecondaryAction,
   compact = false,
-  iconTone = "text-[#355C56]",
+  iconTone = "text-(--color-accent)",
 }: EmptyStateProps) {
   return (
     <div
@@ -42,8 +42,8 @@ export function EmptyState({
         {icon ?? <Truck className="w-7 h-7" />}
       </div>
 
-      <h3 className="text-base sm:text-lg font-bold text-[#262522]">{title}</h3>
-      <p className="text-xs sm:text-sm text-[#5C5850] mt-1.5 leading-relaxed max-w-md mx-auto">
+      <h3 className="text-base sm:text-lg font-bold text-(--color-text)">{title}</h3>
+      <p className="text-xs sm:text-sm text-(--color-text-muted) mt-1.5 leading-relaxed max-w-md mx-auto">
         {description}
       </p>
 

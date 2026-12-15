@@ -56,7 +56,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#262522]/30 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-(--color-text)/30 backdrop-blur-[2px] flex items-center justify-center p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -72,16 +72,16 @@ export function Modal({
           MAX_WIDTH_CLASSES[maxWidth],
         ].join(" ")}
       >
-        <div className="px-5 sm:px-6 py-4 border-b border-[#DFD8CC] flex items-center justify-between gap-3">
+        <div className="px-5 sm:px-6 py-4 border-b border-(--color-border) flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-base font-bold text-[#262522] truncate"
+              className="text-base font-bold text-(--color-text) truncate"
             >
               {title}
             </h2>
             {subtitle ? (
-              <p className="text-xs text-[#5C5850] mt-0.5">{subtitle}</p>
+              <p className="text-xs text-(--color-text-muted) mt-0.5">{subtitle}</p>
             ) : null}
           </div>
 
@@ -89,7 +89,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Закрити модальне вікно"
-            className="w-8 h-8 rounded-full ui-btn-secondary text-[#262522] flex items-center justify-center shrink-0 cursor-pointer"
+            className="w-8 h-8 rounded-full ui-btn-secondary text-(--color-text) flex items-center justify-center shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -98,7 +98,7 @@ export function Modal({
         <div className="p-5 sm:p-6">{children}</div>
 
         {footer ? (
-          <div className="px-5 sm:px-6 py-4 bg-[#ECE6DC]/60 border-t border-[#DFD8CC] flex flex-wrap items-center justify-end gap-3">
+          <div className="px-5 sm:px-6 py-4 bg-(--color-surface-base)/60 border-t border-(--color-border) flex flex-wrap items-center justify-end gap-3">
             {footer}
           </div>
         ) : null}
