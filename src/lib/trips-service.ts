@@ -17,6 +17,7 @@ import {
   calculateTripTaxAmount,
   calculateWeightDiff,
   computeNextTripNumber,
+  fuelPricePerLiter,
   roundMoney,
   type TaxRates,
   type TripFinanceSummary,
@@ -313,7 +314,7 @@ function expenseTransactionData(
     fuelLiters: liters,
     fuelPricePerLiter:
       liters !== null && liters > 0
-        ? roundMoney(expense.amountUah / liters)
+        ? fuelPricePerLiter(expense.amountUah, liters)
         : null,
     fuelStationName: station,
   };
@@ -1288,7 +1289,7 @@ export async function addTripExpense(
         fuelLiters: isFuel ? (input.fuelLiters ?? null) : null,
         fuelPricePerLiter:
           isFuel && input.fuelLiters !== null && input.fuelLiters !== undefined
-            ? roundMoney(input.amountUah / input.fuelLiters)
+            ? fuelPricePerLiter(input.amountUah, input.fuelLiters)
             : null,
         fuelStationName: isFuel ? (input.fuelStationName ?? null) : null,
       },

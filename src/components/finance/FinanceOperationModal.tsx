@@ -8,6 +8,7 @@ import {
   financeTransactionUpdateSchema,
 } from "@/lib/validators";
 import { paymentFormOptions as buildPaymentFormOptions } from "@/lib/finance-labels";
+import { fuelPricePerLiter } from "@/lib/calculations";
 import type { PaymentForm } from "@/types/models";
 import type {
   FinanceOptions,
@@ -384,9 +385,9 @@ export function FinanceOperationModal({
             Розрахункова ціна:{" "}
             {Number.isFinite(Number(amountUah.replace(",", "."))) &&
             Number(fuelLiters.replace(",", ".")) > 0
-              ? `${(
-                  Number(amountUah.replace(",", ".")) /
-                  Number(fuelLiters.replace(",", "."))
+              ? `${fuelPricePerLiter(
+                  Number(amountUah.replace(",", ".")),
+                  Number(fuelLiters.replace(",", ".")),
                 )
                   .toFixed(2)
                   .replace(".", ",")} грн/л`

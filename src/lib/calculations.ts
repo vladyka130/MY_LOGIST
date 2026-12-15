@@ -9,6 +9,11 @@ export function roundMoney(value: number): number {
   return Number(value.toFixed(2));
 }
 
+/** Ціна літра ПММ за сумою витрати та кількістю літрів (округлення до копійки). */
+export function fuelPricePerLiter(amountUah: number, liters: number): number {
+  return roundMoney(amountUah / liters);
+}
+
 export type TaxRates = Record<PaymentForm, number>;
 
 export function resolveTripTaxRate(

@@ -13,7 +13,7 @@ import type {
   TransactionCategory,
   TransactionType,
 } from "@/types/models";
-import { roundMoney } from "./calculations";
+import { fuelPricePerLiter, roundMoney } from "./calculations";
 import { isoDateTodayKyiv } from "./dates";
 import { loadTaxRates } from "./trips-service";
 
@@ -235,9 +235,11 @@ function buildFuelDetails(
   }
   const fuelLiters = liters ?? null;
   const fuelStationName = normalizeOptional(station);
-  const fuelPricePerLiter =
-    fuelLiters !== null && fuelLiters > 0 ? roundMoney(amountUah / fuelLiters) : null;
-  return { fuelLiters, fuelPricePerLiter, fuelStationName };
+  const pricePerLiter =
+    fuelLiters !== null && fuelLiters > 0
+      ? fuelPricePerLiter(amountUah, fuelLiters)
+      : null;
+  return { fuelLiters, fuelPricePerLiter: pricePerLiter, fuelStationName };
 }
 
 function fuelDisplayParts(liters: number | null, station: string | null): string | null {
