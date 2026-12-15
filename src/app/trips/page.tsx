@@ -16,6 +16,7 @@ import {
   Button,
   ChipGroup,
   EmptyState,
+  ErrorState,
   Input,
   KpiCard,
   SearchInput,
@@ -144,29 +145,33 @@ export default function TripsPage() {
     return () => window.clearTimeout(timer);
   }, [filters.search]);
 
+  const fetchTripsJson = useCallback(async (): Promise<TripsListResponse> => {
+    const params = new URLSearchParams();
+    if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+    if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
+    if (filters.dateTo) params.set("dateTo", filters.dateTo);
+    if (filters.vehicleId) params.set("vehicleId", filters.vehicleId);
+    if (filters.driverId) params.set("driverId", filters.driverId);
+    if (filters.counterpartyId)
+      params.set("counterpartyId", filters.counterpartyId);
+    if (filters.status !== "ALL") params.set("status", filters.status);
+    if (filters.paymentForm !== "ALL")
+      params.set("paymentForm", filters.paymentForm);
+    if (filters.paymentStatus !== "ALL")
+      params.set("paymentStatus", filters.paymentStatus);
+
+    const res = await fetch(`/api/trips?${params.toString()}`);
+    if (!res.ok) {
+      throw new Error("Помилка завантаження");
+    }
+    return (await res.json()) as TripsListResponse;
+  }, [debouncedSearch, filters]);
+
   const fetchTrips = useCallback(async () => {
     requestIdRef.current += 1;
     const requestId = requestIdRef.current;
     try {
-      const params = new URLSearchParams();
-      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-      if (filters.dateFrom) params.set("dateFrom", filters.dateFrom);
-      if (filters.dateTo) params.set("dateTo", filters.dateTo);
-      if (filters.vehicleId) params.set("vehicleId", filters.vehicleId);
-      if (filters.driverId) params.set("driverId", filters.driverId);
-      if (filters.counterpartyId)
-        params.set("counterpartyId", filters.counterpartyId);
-      if (filters.status !== "ALL") params.set("status", filters.status);
-      if (filters.paymentForm !== "ALL")
-        params.set("paymentForm", filters.paymentForm);
-      if (filters.paymentStatus !== "ALL")
-        params.set("paymentStatus", filters.paymentStatus);
-
-      const res = await fetch(`/api/trips?${params.toString()}`);
-      if (!res.ok) {
-        throw new Error("Помилка завантаження");
-      }
-      const next = (await res.json()) as TripsListResponse;
+      const next = await fetchTripsJson();
       if (requestId === requestIdRef.current) {
         setData(next);
         setLoadError(null);
@@ -180,11 +185,65 @@ export default function TripsPage() {
         setIsLoading(false);
       }
     }
-  }, [debouncedSearch, filters]);
+  }, [fetchTripsJson]);
+
+  // ?simulate=slow|error|empty — тільки у dev-режимі (docs/FEATURE_LIST.md §2):
+  // у продакшн-збірці process.env.NODE_ENV === "production" і гілка не виконується.
+  const simulateConsumedRef = useRef(false);
 
   useEffect(() => {
-    void fetchTrips();
-  }, [fetchTrips]);
+    if (simulateConsumedRef.current) {
+      void fetchTrips();
+      return;
+    }
+    simulateConsumedRef.current = true;
+    const mode =
+      process.env.NODE_ENV === "production"
+        ? null
+        : new URLSearchParams(window.location.search).get("simulate");
+    void (async () => {
+      if (mode === "slow") {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await fetchTrips();
+        return;
+      }
+      if (mode === "error") {
+        setIsLoading(false);
+        setLoadError(
+          "Імітація збою завантаження (?simulate=error, лише в dev-режимі).",
+        );
+        return;
+      }
+      if (mode === "empty") {
+        try {
+          const next = await fetchTripsJson();
+          setData({
+            ...next,
+            trips: [],
+            summary: {
+              ...next.summary,
+              tripCount: 0,
+              totalKm: 0,
+              pendingUah: 0,
+              pendingCount: 0,
+              overdueCount: 0,
+              paidUah: 0,
+              netProfitUah: 0,
+              lossCount: 0,
+            },
+          });
+        } catch {
+          setLoadError(
+            "Не вдалося завантажити реєстр рейсів. Спробуйте ще раз.",
+          );
+        } finally {
+          setIsLoading(false);
+        }
+        return;
+      }
+      await fetchTrips();
+    })();
+  }, [fetchTrips, fetchTripsJson]);
 
   // Глибоке посилання з головної панелі «+ Додати рейс»: /trips?create=1
   useEffect(() => {
@@ -392,11 +451,10 @@ export default function TripsPage() {
             <TableRowsSkeleton rows={5} />
           </div>
         ) : loadError || !data ? (
-          <EmptyState
+          <ErrorState
             compact
             title="Помилка завантаження"
             description={loadError ?? "Не вдалося завантажити реєстр рейсів."}
-            actionLabel="Повторити спробу"
             onAction={() => void fetchTrips()}
           />
         ) : trips.length === 0 ? (

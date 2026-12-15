@@ -11,6 +11,7 @@ export interface EmptyStateProps {
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
   compact?: boolean;
+  iconTone?: string;
 }
 
 export function EmptyState({
@@ -22,6 +23,7 @@ export function EmptyState({
   secondaryActionLabel,
   onSecondaryAction,
   compact = false,
+  iconTone = "text-[#355C56]",
 }: EmptyStateProps) {
   return (
     <div
@@ -31,7 +33,12 @@ export function EmptyState({
           : "elev-raised rounded-2xl p-8 sm:p-10 text-center max-w-xl mx-auto my-4",
       ].join(" ")}
     >
-      <div className="w-14 h-14 rounded-2xl elev-inset text-[#355C56] flex items-center justify-center mx-auto mb-4">
+      <div
+        className={[
+          "w-14 h-14 rounded-2xl elev-inset flex items-center justify-center mx-auto mb-4",
+          iconTone,
+        ].join(" ")}
+      >
         {icon ?? <Truck className="w-7 h-7" />}
       </div>
 

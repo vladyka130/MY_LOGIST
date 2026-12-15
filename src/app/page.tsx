@@ -18,6 +18,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  ErrorState,
   KpiCard,
   KpiCardSkeleton,
   TableRowsSkeleton,
@@ -68,19 +69,23 @@ export default function DashboardPage() {
 
   const requestIdRef = useRef(0);
 
+  const fetchDashboardJson = useCallback(async (): Promise<DashboardResponse> => {
+    const params = new URLSearchParams();
+    if (periodFrom) params.set("from", periodFrom);
+    if (periodTo) params.set("to", periodTo);
+    const res = await fetch(`/api/dashboard?${params.toString()}`);
+    if (!res.ok) {
+      throw new Error("Помилка завантаження");
+    }
+    return (await res.json()) as DashboardResponse;
+  }, [periodFrom, periodTo]);
+
   const fetchDashboard = useCallback(async () => {
     requestIdRef.current += 1;
     const requestId = requestIdRef.current;
     setIsLoading(true);
     try {
-      const params = new URLSearchParams();
-      if (periodFrom) params.set("from", periodFrom);
-      if (periodTo) params.set("to", periodTo);
-      const res = await fetch(`/api/dashboard?${params.toString()}`);
-      if (!res.ok) {
-        throw new Error("Помилка завантаження");
-      }
-      const next = (await res.json()) as DashboardResponse;
+      const next = await fetchDashboardJson();
       if (requestId === requestIdRef.current) {
         setData(next);
         setLoadError(null);
@@ -96,11 +101,76 @@ export default function DashboardPage() {
         setIsLoading(false);
       }
     }
-  }, [periodFrom, periodTo]);
+  }, [fetchDashboardJson]);
+
+  // ?simulate=slow|error|empty — тільки у dev-режимі (docs/FEATURE_LIST.md §2):
+  // у продакшн-збірці process.env.NODE_ENV === "production" і гілка не виконується.
+  const simulateConsumedRef = useRef(false);
 
   useEffect(() => {
-    void fetchDashboard();
-  }, [fetchDashboard]);
+    if (simulateConsumedRef.current) {
+      void fetchDashboard();
+      return;
+    }
+    simulateConsumedRef.current = true;
+    const mode =
+      process.env.NODE_ENV === "production"
+        ? null
+        : new URLSearchParams(window.location.search).get("simulate");
+    void (async () => {
+      if (mode === "slow") {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        await fetchDashboard();
+        return;
+      }
+      if (mode === "error") {
+        setIsLoading(false);
+        setLoadError(
+          "Імітація збою завантаження (?simulate=error, лише в dev-режимі).",
+        );
+        return;
+      }
+      if (mode === "empty") {
+        try {
+          const next = await fetchDashboardJson();
+          setData({
+            ...next,
+            trips: { count: 0, totalKm: 0 },
+            totals: {
+              ...next.totals,
+              incomeCompletedUah: 0,
+              receivablesUah: 0,
+              expensesUah: 0,
+              balanceUah: 0,
+              incomeCompletedCount: 0,
+              receivablesCount: 0,
+              expensesCount: 0,
+            },
+            byPaymentForm: {
+              F1: { incomeCompletedUah: 0, receivablesUah: 0, expensesUah: 0 },
+              F2: { incomeCompletedUah: 0, receivablesUah: 0, expensesUah: 0 },
+              F3: { incomeCompletedUah: 0, receivablesUah: 0, expensesUah: 0 },
+            },
+            expensesByCategory: Object.fromEntries(
+              Object.keys(FINANCE_CATEGORY_LABELS).map((category) => [
+                category,
+                0,
+              ]),
+            ) as Record<TransactionCategory, number>,
+            recentTrips: [],
+          });
+        } catch {
+          setLoadError(
+            "Не вдалося завантажити дані головної панелі. Спробуйте ще раз.",
+          );
+        } finally {
+          setIsLoading(false);
+        }
+        return;
+      }
+      await fetchDashboard();
+    })();
+  }, [fetchDashboard, fetchDashboardJson]);
 
   const hasPeriod =
     data !== null && (data.period.from !== null || data.period.to !== null);
@@ -200,12 +270,11 @@ export default function DashboardPage() {
       ) : null}
 
       {!isLoading && (loadError || !data) ? (
-        <EmptyState
+        <ErrorState
           title="Помилка завантаження"
           description={
             loadError ?? "Не вдалося завантажити дані головної панелі."
           }
-          actionLabel="Повторити спробу"
           onAction={() => void fetchDashboard()}
         />
       ) : null}

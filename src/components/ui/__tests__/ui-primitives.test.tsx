@@ -7,6 +7,7 @@ import {
   Button,
   ChipGroup,
   EmptyState,
+  ErrorState,
   Input,
   KpiCard,
   KpiCardSkeleton,
@@ -132,6 +133,20 @@ describe("T01: Базові UI-примітиви My-LOGIST", () => {
     expect(successToast).toContain("Рейс збережено");
     expect(errorToast).toContain("Помилка:");
     expect(errorToast).toContain("Немає зв’язку з БД");
+  });
+
+  it("ErrorState рендерить помилку з кнопкою «Спробувати ще раз» за замовчуванням", () => {
+    const errorHtml = renderToStaticMarkup(
+      <ErrorState
+        title="Помилка завантаження"
+        description="Немає зв’язку з базою даних"
+        onAction={() => {}}
+      />
+    );
+    expect(errorHtml).toContain('role="alert"');
+    expect(errorHtml).toContain("Помилка завантаження");
+    expect(errorHtml).toContain("Немає зв’язку з базою даних");
+    expect(errorHtml).toContain("Спробувати ще раз");
   });
 
   it("Skeleton та EmptyState коректно рендерять стани Loading і Empty", () => {
