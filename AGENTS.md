@@ -118,9 +118,19 @@
   навігація з `usePathname` живе у [src/components/AppShell.tsx](src/components/AppShell.tsx),
   `src/app/layout.tsx` лишається серверним.
 * **Базові компоненти** — у `src/components/ui/` (`Button`, `Input`, `Select`, `Badge`, `Modal`,
-  `Toast`, `Skeleton`, `EmptyState`, `ChipGroup`, `KpiCard`, `SearchInput`); перед створенням нового
-  елемента спершу перевіряй `src/components/ui/index.ts`, чи немає готового.
+  `Toast`, `Skeleton`, `EmptyState`, `ErrorState`, `ChipGroup`, `KpiCard`, `SearchInput`); перед
+  створенням нового елемента спершу перевіряй `src/components/ui/index.ts`, чи немає готового.
+* **Стани екранів з даними** — кожен екран з даними має 4 стани: Loading, Empty, Error, Success;
+  для Loading — `Skeleton`, для Empty — `EmptyState`, для Error — `ErrorState` з `src/components/ui/`.
 * **Не копіюй розмітку між екранами:** повторюється двічі — винось у компонент.
 * **Форми** — специфікація полів, правил і повідомлень про помилки — у `docs/FORMS.md`; код форми
   має відповідати таблиці, а зміна правила — спершу в `docs/FORMS.md`.
 * **Скріншоти екранів** — PNG у `docs/design/`; оновлювати після змін інтерфейсу.
+
+## 10. Дизайн
+
+* **Дизайн-токени** — у [docs/DESIGN.md](docs/DESIGN.md) та CSS-змінних у `src/app/globals.css`
+  (секція `:root`).
+* **Нові кольори і розміри не вигадуй** — тільки токени з `docs/DESIGN.md`; прямі HEX-значення
+  в новому коді заборонені.
+* **Макети екранів** — у `docs/design/` (оновлення скріншотів після змін — правило §9).
