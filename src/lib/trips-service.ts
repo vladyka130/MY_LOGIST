@@ -55,6 +55,21 @@ const EXPENSE_CATEGORY_LABELS: Record<TripExpenseInput["category"], string> = {
   other: "Інша витрата",
 };
 
+function expenseDescription(params: {
+  category: TripExpenseInput["category"];
+  description?: string | null;
+  station: string | null;
+  liters: number | null;
+  tripNumber: string;
+}): string {
+  const parts = [EXPENSE_CATEGORY_LABELS[params.category]];
+  if (params.description) parts.push(params.description);
+  if (params.station) parts.push(params.station);
+  if (params.liters !== null) parts.push(`${formatDecimal(params.liters)} л`);
+  parts.push(`рейс ${params.tripNumber}`);
+  return parts.join(", ");
+}
+
 const EXPENSE_CATEGORIES = tripExpenseCategorySchema.options;
 
 interface TripReferences {
@@ -273,16 +288,13 @@ function incomeTransactionData(
 function expenseTransactionData(
   expense: TripExpenseInput,
   context: { tripNumber: string; date: string; vehicleId: string; driverId: string }
-): ExpenseTransactionData {  const isFuel = expense.category === "fuel";
+): ExpenseTransactionData {
+  const isFuel = expense.category === "fuel";
   const liters =
     isFuel && expense.fuelLiters !== null && expense.fuelLiters !== undefined
       ? expense.fuelLiters
       : null;
   const station = isFuel ? (expense.fuelStationName ?? null) : null;
-  const parts = [EXPENSE_CATEGORY_LABELS[expense.category]];
-  if (station) parts.push(station);
-  if (liters !== null) parts.push(`${formatDecimal(liters)} л`);
-  parts.push(`рейс ${context.tripNumber}`);
   return {
     date: expense.date ?? context.date,
     type: "expense",
@@ -290,7 +302,12 @@ function expenseTransactionData(
     amountUah: roundMoney(expense.amountUah),
     paymentForm: expense.paymentForm,
     status: "completed",
-    description: parts.join(", "),
+    description: expenseDescription({
+      category: expense.category,
+      station,
+      liters,
+      tripNumber: context.tripNumber,
+    }),
     vehicleId: context.vehicleId,
     driverId: context.driverId,
     fuelLiters: liters,
@@ -1249,18 +1266,7 @@ export async function addTripExpense(
       },
     });
   } else {
-    const parts = [EXPENSE_CATEGORY_LABELS[input.category]];
-    if ("description" in input && input.description) {
-      parts.push(input.description);
-    }
     const isFuel = input.category === "fuel";
-    if (isFuel) {
-      if (input.fuelStationName) parts.push(input.fuelStationName);
-      if (input.fuelLiters !== null && input.fuelLiters !== undefined) {
-        parts.push(`${formatDecimal(input.fuelLiters)} л`);
-      }
-    }
-    parts.push(`рейс ${trip.tripNumber}`);
     await db.financialTransaction.create({
       data: {
         date: input.date,
@@ -1269,7 +1275,13 @@ export async function addTripExpense(
         amountUah: roundMoney(input.amountUah),
         paymentForm: input.paymentForm,
         status: "completed",
-        description: parts.join(", "),
+        description: expenseDescription({
+          category: input.category,
+          description: "description" in input ? input.description : null,
+          station: isFuel ? (input.fuelStationName ?? null) : null,
+          liters: isFuel ? (input.fuelLiters ?? null) : null,
+          tripNumber: trip.tripNumber,
+        }),
         tripId,
         vehicleId: trip.vehicleId,
         driverId: trip.driverId,
