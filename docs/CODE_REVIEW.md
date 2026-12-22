@@ -26,16 +26,16 @@
 | 1 | 1389 рядків: CRUD рейсів, фінансова синхронізація, облік пробігу, DTO-мапери, побудова фільтрів, завантаження опцій форм в одному файлі | `src/lib/trips-service.ts` | 1, 2 | середній | Розбити на модулі (CRUD / фінанси / мапери+опції) без зміни поведінки — кандидат на розбиття | Власник (ручне) + Агент | Новий |
 | 2 | Дубль побудови опису витрати: `expenseTransactionData` (р.273–303) і `addTripExpense` (р.1252–1263) окремо збирають «категорія → опис → АЗС → літри → рейс N» | `src/lib/trips-service.ts` | 2 | середній | Винести спільний хелпер `expenseDescription(...)` | Власник (ручне) | Виправлено (48cdbaf) |
 | 3 | Подвійний пробіл у сигнатурі функції `): ExpenseTransactionData {  const isFuel` (р.276) | `src/lib/trips-service.ts` | 4 | низький | Прибрати зайвий пробіл | Власник (ручне) | Виправлено (48cdbaf) |
-| 4 | 1324 рядки: форма рейса тримає стан, збір payload, чернетку localStorage, попередній розрахунок фінансів, швидке додавання довідників і всю розмітку | `src/components/trips/TripFormModal.tsx` | 1, 2 | середній | Дробити на наступній парі без зміни поведінки (розділ «Кандидат на розбиття») | Власник (ручне) + Агент | Новий |
+| 4 | 1324 рядки: форма рейса тримає стан, збір payload, чернетку localStorage, попередній розрахунок фінансів, швидке додавання довідників і всю розмітку | `src/components/trips/TripFormModal.tsx` | 1, 2 | середній | Дробити на наступній парі без зміни поведінки (розділ «Кандидат на розбиття») | Власник (ручне) + Агент | Виправлено (299a7f2: 1324 → 432 р.) |
 | 5 | Прямі HEX-класи у сторінковому компоненті (`text-[#8A6B45]`, `hover:text-[#6E5436]`, `text-[#8A4233]`, `bg-[#A67562]/15`, `text-[#262522]` тощо, р.355–1279) попри токени в `globals.css` | `src/components/trips/TripFormModal.tsx` | 4 | низький | Замінити на `var(--color-*)` за таблицею в `docs/DESIGN.md` (мапування 1:1) | Власник (ручне) + Агент | Новий |
 | 6 | 990 рядків, 4 функціональні блоки (ставки Ф1/Ф2/Ф3, довідник замовників, зміна пароля, backup/restore) + 3 модалки в одному компоненті | `src/app/settings/page.tsx` | 2 | середній | Секції винести в окремі компоненти (`settings/*.tsx`) | Власник (ручне) + Агент | Новий |
 | 7 | Дублювання форми замовника: 6 спільних полів + Select-опції форм оплати + збір payload у двох місцях (`settings/page.tsx` р.806–889 та р.258–266; `QuickCreateModal.tsx` р.455–506 та р.156–160) | `src/app/settings/page.tsx`, `src/components/trips/QuickCreateModal.tsx` | 2 | середній | Спільний компонент полів замовника з параметрами (повна/швидка форма) | Власник (ручне) + Агент | Новий |
 | 8 | Формула ціни за літр (`amountUah / fuelLiters`) обчислюється в компоненті для прев'ю та ще у двох сервісах — три копії з різним округленням | `src/components/finance/FinanceOperationModal.tsx:382–394`, `src/lib/trips-service.ts:297–300`, `src/lib/finance-service.ts:238–239` | 2 | середній | Винести `fuelPricePerLiter(amount, liters)` у `src/lib/calculations.ts` і викликати з обох сервісів та модалки | Агент | Виправлено (169acf2) |
-| 9 | Error-стан через `EmptyState` замість `ErrorState` на 4 екранах (порушення AGENTS.md §9) | `src/app/drivers/page.tsx:347–354`, `src/app/fleet/page.tsx:352–359`, `src/app/finance/page.tsx:404–413`, `src/app/settings/page.tsx:451–460` | 4 | середній | Замінити на `ErrorState` (зразок уже є: `src/app/page.tsx:272–280`, `src/app/trips/page.tsx:453–459`); окремо — `trips/[id]/page.tsx:315–326` рендерить помилку і «не знайдено» одним `EmptyState` | Агент | Новий |
-| 10 | Сирий англійський статус ТЗ з БД (`active` / `in_trip` / `maintenance`) у бейджі на картці ТЗ — порушення правила «інтерфейс українською» | `src/app/fleet/[id]/page.tsx:287–289` | 4 | середній | Винести `vehicleStatusLabel`/`vehicleStatusVariant` (`fleet/page.tsx:74–84`) у спільний модуль і використати на обох сторінках | Агент | Новий |
+| 9 | Error-стан через `EmptyState` замість `ErrorState` на 4 екранах (порушення AGENTS.md §9) | `src/app/drivers/page.tsx:347–354`, `src/app/fleet/page.tsx:352–359`, `src/app/finance/page.tsx:404–413`, `src/app/settings/page.tsx:451–460` | 4 | середній | Замінити на `ErrorState` (зразок уже є: `src/app/page.tsx:272–280`, `src/app/trips/page.tsx:453–459`); окремо — `trips/[id]/page.tsx:315–326` рендерить помилку і «не знайдено» одним `EmptyState` | Агент | Виправлено (2c34a05) |
+| 10 | Сирий англійський статус ТЗ з БД (`active` / `in_trip` / `maintenance`) у бейджі на картці ТЗ — порушення правила «інтерфейс українською» | `src/app/fleet/[id]/page.tsx:287–289` | 4 | середній | Винести `vehicleStatusLabel`/`vehicleStatusVariant` (`fleet/page.tsx:74–84`) у спільний модуль і використати на обох сторінках | Агент | Виправлено (8d32761) |
 | 11 | Мітки категорій витрат мають 5 незалежних джерел, що розходяться: «Заправка ПММ» vs «Пальне», «Плата за проїзд» vs «Проїзд» | `src/lib/trips-service.ts:51–56`, `src/app/trips/[id]/page.tsx:59–65`, `src/components/trips/TripFormModal.tsx:65–70`, `src/components/finance/FinanceOperationModal.tsx:22–27`, `src/lib/finance-labels.ts:4–14` | 4 | середній | Один словник категорій витрат; усі екрани й сервіси беруть мітки з нього | Агент | Новий |
 | 12 | `referenceOptions` продубльований двічі ідентично + третій варіант із «(архів)» | `src/app/trips/page.tsx:112–123`, `src/app/finance/page.tsx:99–110`, `src/components/finance/FinanceOperationModal.tsx:29–41` | 4 | середній | Спільний `referenceOptions` із параметром «показувати архівні» | Агент | Новий |
-| 13 | `TRIP_STATUS_LABELS`/`TRIP_STATUS_BADGE` та `paymentBadge` продубльовані двічі | `src/app/trips/page.tsx:43–58, 287–298`, `src/app/trips/[id]/page.tsx:42–57, 227–236` | 4 | середній | Винести у спільні модулі (мітки статусів рейса, `paymentBadge`) | Агент | Новий |
+| 13 | `TRIP_STATUS_LABELS`/`TRIP_STATUS_BADGE` та `paymentBadge` продубльовані двічі | `src/app/trips/page.tsx:43–58, 287–298`, `src/app/trips/[id]/page.tsx:42–57, 227–236` | 4 | середній | Винести у спільні модулі (мітки статусів рейса, `paymentBadge`) | Агент | Виправлено (af1869c) |
 | 14 | Однотипна логіка «десятковий розділювач → кома» розпорошена у 6 місцях; `src/lib/formatters.ts` такої функції не містить | `src/lib/trips-service.ts:227–229`, `src/lib/finance-service.ts:45–48`, `src/app/finance/page.tsx:112–114`, `src/components/finance/FinanceOperationModal.tsx:43–47`, `src/components/trips/TripFormModal.tsx:332–337`, `src/lib/finance-labels.ts:39–41` | 4 | середній | Додати `formatDecimal(value)` у `formatters.ts` і видалити локальні копії (зберігши різницю округлень свідомо) | Агент | Новий |
 | 15 | Крос-сервісний зв'язок: `finance-service.ts` імпортує `loadTaxRates` із `trips-service.ts`; `FinanceDomainError` майже ідентичний `TripDomainError` | `src/lib/finance-service.ts:18, 20–34`, `src/lib/trips-service.ts:35–49` | 2 | середній | `loadTaxRates` — у окремий модуль, доменну помилку — в один спільний клас | Агент | Новий |
 | 16 | Сирі `<input type="date" className="ui-field">` замість примітива `Input` з `components/ui` | `src/app/drivers/[id]/page.tsx:375–388`, `src/app/page.tsx:211–227` | 4 | низький | Замінити на `Input` (тип date) | Агент | Новий |
@@ -62,17 +62,24 @@
 
 ## Кандидат на розбиття
 
-**`src/components/trips/TripFormModal.tsx` (1324 рядки)** — дробимо на наступній парі
-без зміни поведінки. Поточні обов'язки файлу:
+**`src/components/trips/TripFormModal.tsx` — Виправлено (`299a7f2`): 1324 → 432 рядки** (скорочення на 67% без зміни поведінки й вигляду):
 
-1. Стан форми та збір payload (`buildPayload`, `formFromTrip`, `toNumber`, `toText`)
-2. Чернетка в `localStorage` (збереження/відновлення/очищення + `clientRequestId`)
-3. Попередній розрахунок фінансів у бічній панелі (preview)
-4. Рядки витрат рейса та керування ними (`lineSequence`, додавання/видалення)
-5. Інтеграція швидкого додавання довідників (`QuickCreateModal`, `handleQuickCreated`)
-6. Розмітка модалки (форми, таблиця витрат, панель фінансів)
+* **Model (`src/lib/`):** `src/lib/trip-form-model.ts` (395 р.) — чисті типи, опції, мапери, формування payload та прев'ю-розрахунки без JSX; `src/lib/trip-draft-storage.ts` (68 р.) — чернетка форми в `localStorage`.
+* **View (`src/components/trips/`):** `TripFormFields.tsx` (364 р.) — 4 секції полів форми; `TripFormExpensesSection.tsx` (156 р.) — динамічний список витрат у дорозі; `TripFormPreviewPanel.tsx` (159 р.) — бічна панель живого фінансового розрахунку.
+* **Controller:** `TripFormModal.tsx` (432 р.) — керування станом, валідація/збереження через API, інтеграція `QuickCreateModal` і збирання подання.
 
-Запасний кандидат — **`src/lib/trips-service.ts` (1389 рядків)**: CRUD рейсів ·
+Наступний (запасний) кандидат — **`src/lib/trips-service.ts` (1389 рядків)**: CRUD рейсів ·
 фінансові транзакції та виплати водіям · список із зведенням · деталі рейса ·
 витрати/оплата/видалення · опції для форм (→ `trip-crud` / `trip-financials` /
 `trip-list` / `trip-detail` / `trip-options`).
+
+## Журнал циклу
+
+| # | Що просили агента | Файлів змінено | Що відкотили | Результат | Коміт |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Дописати страхові Playwright-тести для `TripFormModal` (валютне прев'ю, видалення/перемикання витрат) без зміни коду застосунку | 1 | — | Прийнято | `227fb0a` |
+| 2 | Розбити `TripFormModal.tsx` (№4) за MVC без зміни текстів, класів і поведінки (`1324 → 432` р.) | 6 | — | Прийнято | `299a7f2` |
+| 3 | Додати в `AGENTS.md` правила §11 Архітектура (MVC) та §12 Безпечний цикл роботи | 1 | — | Прийнято | `a1b6475` |
+| 4 | Виправити №10: винести `vehicleStatusLabel` / `vehicleStatusVariant` у `src/lib/vehicle-labels.ts` і прибрати сирий англійський статус на `/fleet/[id]` | 3 | — | Прийнято | `8d32761` |
+| 5 | Виправити №9: замінити `EmptyState` на `ErrorState` для стану помилки на 4 екранах (`/drivers`, `/fleet`, `/finance`, `/settings`) | 4 | — | Прийнято | `2c34a05` |
+| 6 | Виправити №13: винести `TRIP_STATUS_LABELS`, `TRIP_STATUS_BADGE` та `resolveTripPaymentBadge` у `src/lib/trip-labels.ts` і прибрати дублікати з `/trips` і `/trips/[id]` | 3 | — | Прийнято | `af1869c` |
