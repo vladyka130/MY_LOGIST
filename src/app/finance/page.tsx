@@ -10,6 +10,7 @@ import {
   Button,
   ChipGroup,
   EmptyState,
+  ErrorState,
   Input,
   KpiCard,
   Modal,
@@ -402,13 +403,12 @@ export default function FinancePage() {
             <TableRowsSkeleton rows={5} />
           </div>
         ) : loadError || !data ? (
-          <EmptyState
+          <ErrorState
             compact
             title="Помилка завантаження"
             description={
               loadError ?? "Не вдалося завантажити фінансовий журнал."
             }
-            actionLabel="Повторити спробу"
             onAction={() => void fetchFinance()}
           />
         ) : transactions.length === 0 ? (

@@ -15,6 +15,7 @@ import {
   Button,
   ChipGroup,
   EmptyState,
+  ErrorState,
   Input,
   Modal,
   SearchInput,
@@ -341,11 +342,10 @@ export default function FleetPage() {
             <TableRowsSkeleton rows={4} />
           </div>
         ) : loadError ? (
-          <EmptyState
+          <ErrorState
             compact
             title="Помилка завантаження"
             description={loadError}
-            actionLabel="Повторити спробу"
             onAction={() => void fetchVehicles()}
           />
         ) : filteredVehicles.length === 0 ? (

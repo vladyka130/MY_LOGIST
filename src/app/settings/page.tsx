@@ -16,6 +16,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  ErrorState,
   Input,
   Modal,
   SearchInput,
@@ -450,11 +451,10 @@ export default function SettingsPage() {
         </section>
       ) : loadError ? (
         <section className="elev-raised rounded-2xl">
-          <EmptyState
+          <ErrorState
             compact
             title="Помилка завантаження"
             description={loadError}
-            actionLabel="Повторити спробу"
             onAction={() => void fetchAll()}
           />
         </section>

@@ -15,6 +15,7 @@ import {
   Button,
   ChipGroup,
   EmptyState,
+  ErrorState,
   Input,
   Modal,
   SearchInput,
@@ -345,11 +346,10 @@ export default function DriversPage() {
             <TableRowsSkeleton rows={4} />
           </div>
         ) : loadError ? (
-          <EmptyState
+          <ErrorState
             compact
             title="Помилка завантаження"
             description={loadError}
-            actionLabel="Повторити спробу"
             onAction={() => void fetchDrivers()}
           />
         ) : filteredDrivers.length === 0 ? (
