@@ -21,9 +21,12 @@ import {
   Select,
   TableRowsSkeleton,
   useToast,
-  type BadgeVariant,
 } from "@/components/ui";
 import { formatNumberSpaces } from "@/lib/formatters";
+import {
+  vehicleStatusLabel,
+  vehicleStatusVariant,
+} from "@/lib/vehicle-labels";
 import type { VehicleStatus } from "@/types/models";
 
 interface VehicleListItem {
@@ -70,18 +73,6 @@ const EMPTY_FORM: VehicleFormState = {
   status: "active",
   notes: "",
 };
-
-function vehicleStatusLabel(status: VehicleStatus): string {
-  if (status === "in_trip") return "У рейсі";
-  if (status === "maintenance") return "На ТО / ремонті";
-  return "Готовий до рейсу";
-}
-
-function vehicleStatusVariant(status: VehicleStatus): BadgeVariant {
-  if (status === "in_trip") return "f1";
-  if (status === "maintenance") return "warning";
-  return "success";
-}
 
 export default function FleetPage() {
   const { showToast } = useToast();

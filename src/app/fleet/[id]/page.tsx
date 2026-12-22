@@ -22,6 +22,10 @@ import {
   formatPlainUah,
   isoToUaDate,
 } from "@/lib/formatters";
+import {
+  vehicleStatusLabel,
+  vehicleStatusVariant,
+} from "@/lib/vehicle-labels";
 import type {
   MaintenanceType,
   PaymentForm,
@@ -284,8 +288,8 @@ export default function VehicleDetailPage() {
             <div className="elev-raised rounded-2xl p-4">
               <div className="text-xs text-[#5C5850]">Статус та примітки</div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                <Badge variant="success" dot>
-                  {vehicle.status}
+                <Badge variant={vehicleStatusVariant(vehicle.status)} dot>
+                  {vehicleStatusLabel(vehicle.status)}
                 </Badge>
                 {vehicle.isArchived ? (
                   <Badge variant="archived">Архів</Badge>
