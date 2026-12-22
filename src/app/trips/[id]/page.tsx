@@ -30,7 +30,12 @@ import {
   isoToUaDate,
   paymentFormLabel,
 } from "@/lib/formatters";
-import type { PaymentForm, TripStatus } from "@/types/models";
+import type { PaymentForm } from "@/types/models";
+import {
+  resolveTripPaymentBadge,
+  TRIP_STATUS_BADGE,
+  TRIP_STATUS_LABELS,
+} from "@/lib/trip-labels";
 import type {
   TripDetail,
   TripDetailExpenseCategory,
@@ -38,23 +43,6 @@ import type {
   TripListItem,
   TripOptions,
 } from "@/types/trips";
-
-const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
-  planned: "Заплановано",
-  in_progress: "У дорозі",
-  completed: "Завершено",
-  cancelled: "Скасовано",
-};
-
-const TRIP_STATUS_BADGE: Record<
-  TripStatus,
-  "success" | "f1" | "default" | "archived"
-> = {
-  completed: "success",
-  in_progress: "f1",
-  planned: "default",
-  cancelled: "archived",
-};
 
 const EXPENSE_LABELS: Record<TripDetailExpenseCategory, string> = {
   fuel: "Пальне",
@@ -224,18 +212,14 @@ export default function TripDetailPage() {
     }
   }
 
-  function paymentBadge() {
-    if (!trip) return null;
-    if (trip.paymentStatus === "paid") {
-      return <Badge variant="success">Оплачено</Badge>;
-    }
-    if (trip.paymentDueDate !== null && trip.paymentDueDate < (detail?.today ?? "")) {
-      return <Badge variant="danger">Прострочено</Badge>;
-    }
-    return <Badge variant="warning">Очікує</Badge>;
-  }
-
   const finance = trip?.finance;
+  const paymentBadgeInfo = trip
+    ? resolveTripPaymentBadge(
+        trip.paymentStatus,
+        trip.paymentDueDate,
+        detail?.today ?? "",
+      )
+    : null;
 
   // notFound() має викликатися під час рендеру, а не в async-функції:
   // інакше помилка стає unhandled rejection і 404-сторінка не показується.
@@ -475,7 +459,11 @@ export default function TripDetailPage() {
                   data-testid="trip-payment-status"
                 >
                   <span className="text-[#7A7469]">Оплата</span>
-                  {paymentBadge()}
+                  {paymentBadgeInfo ? (
+                    <Badge variant={paymentBadgeInfo.variant}>
+                      {paymentBadgeInfo.label}
+                    </Badge>
+                  ) : null}
                 </div>
                 {trip.paymentStatus === "paid" && trip.paidAt ? (
                   <div className="flex justify-between gap-3">

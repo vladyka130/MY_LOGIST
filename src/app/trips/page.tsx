@@ -32,6 +32,11 @@ import {
   isoToUaDate,
   paymentFormLabel,
 } from "@/lib/formatters";
+import {
+  resolveTripPaymentBadge,
+  TRIP_STATUS_BADGE,
+  TRIP_STATUS_LABELS,
+} from "@/lib/trip-labels";
 import type { PaymentForm, TripStatus } from "@/types/models";
 import type {
   TripListItem,
@@ -39,23 +44,6 @@ import type {
   TripOptions,
   TripsListResponse,
 } from "@/types/trips";
-
-const TRIP_STATUS_LABELS: Record<TripStatus, string> = {
-  planned: "Заплановано",
-  in_progress: "У дорозі",
-  completed: "Завершено",
-  cancelled: "Скасовано",
-};
-
-const TRIP_STATUS_BADGE: Record<
-  TripStatus,
-  "success" | "f1" | "default" | "archived"
-> = {
-  completed: "success",
-  in_progress: "f1",
-  planned: "default",
-  cancelled: "archived",
-};
 
 const STATUS_FILTER_OPTIONS: ReadonlyArray<SelectOption> = [
   { value: "ALL", label: "Усі статуси" },
@@ -282,19 +270,6 @@ export default function TripsPage() {
     setModalOpen(false);
     showToast(message, "success");
     void fetchTrips();
-  }
-
-  function paymentBadge(trip: TripListItem) {
-    if (trip.paymentStatus === "paid") {
-      return <Badge variant="success">Оплачено</Badge>;
-    }
-    if (
-      trip.paymentDueDate !== null &&
-      trip.paymentDueDate < (data?.today ?? "")
-    ) {
-      return <Badge variant="danger">Прострочено</Badge>;
-    }
-    return <Badge variant="warning">Очікує</Badge>;
   }
 
   const trips = data?.trips ?? [];
@@ -614,7 +589,16 @@ export default function TripsPage() {
                         </Badge>
                       </td>
                       <td className="px-3 py-3">
-                        {paymentBadge(trip)}
+                        {(() => {
+                          const badge = resolveTripPaymentBadge(
+                            trip.paymentStatus,
+                            trip.paymentDueDate,
+                            data?.today ?? "",
+                          );
+                          return (
+                            <Badge variant={badge.variant}>{badge.label}</Badge>
+                          );
+                        })()}
                         {trip.paymentStatus !== "paid" &&
                         trip.paymentDueDate ? (
                           <div className="text-xs text-[#7A7469] tabular-nums mt-1">
