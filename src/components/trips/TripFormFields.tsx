@@ -23,7 +23,7 @@ export function TripFormSectionTitle({
   children: React.ReactNode;
 }) {
   return (
-    <h3 className="text-xs font-bold uppercase tracking-wide text-[#5C5850]">
+    <h3 className="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">
       {children}
     </h3>
   );
@@ -75,7 +75,7 @@ export function TripFormFields({
               <button
                 type="button"
                 onClick={() => onQuickCreate("vehicle")}
-                className="text-xs font-semibold text-[#8A6B45] hover:text-[#6E5436] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-(--color-warning-strong) hover:text-(--color-warning-text) hover:underline cursor-pointer"
               >
                 + Швидко додати ТЗ
               </button>
@@ -94,7 +94,7 @@ export function TripFormFields({
               <button
                 type="button"
                 onClick={() => onQuickCreate("driver")}
-                className="text-xs font-semibold text-[#8A6B45] hover:text-[#6E5436] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-(--color-warning-strong) hover:text-(--color-warning-text) hover:underline cursor-pointer"
               >
                 + Швидко додати водія
               </button>
@@ -120,7 +120,7 @@ export function TripFormFields({
               <button
                 type="button"
                 onClick={() => onQuickCreate("counterparty")}
-                className="text-xs font-semibold text-[#8A6B45] hover:text-[#6E5436] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-(--color-warning-strong) hover:text-(--color-warning-text) hover:underline cursor-pointer"
               >
                 + Швидко додати замовника
               </button>

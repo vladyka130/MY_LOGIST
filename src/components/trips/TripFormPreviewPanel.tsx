@@ -27,10 +27,10 @@ function CalcRow({
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <dt className={muted ? "text-xs text-[#7A7469]" : "text-[#5C5850]"}>
+      <dt className={muted ? "text-xs text-(--color-text-faint)" : "text-(--color-text-muted)"}>
         {label}
       </dt>
-      <dd className="font-semibold tabular-nums text-right text-[#262522]">
+      <dd className="font-semibold tabular-nums text-right text-(--color-text)">
         {value}
       </dd>
     </div>
@@ -57,7 +57,7 @@ export function TripFormPreviewPanel({
   return (
     <aside className="lg:sticky lg:top-0 self-start">
       <div className="elev-raised rounded-2xl p-4 space-y-3 text-sm">
-        <h3 className="text-xs font-bold uppercase tracking-wide text-[#5C5850]">
+        <h3 className="text-xs font-bold uppercase tracking-wide text-(--color-text-muted)">
           Розрахунок рейсу
         </h3>
         <dl className="space-y-1.5">
@@ -93,7 +93,7 @@ export function TripFormPreviewPanel({
               />
             </>
           ) : (
-            <p className="text-xs text-[#7A7469]">
+            <p className="text-xs text-(--color-text-faint)">
               Оберіть форму оплати, щоб розрахувати податок і прибуток.
             </p>
           )}
@@ -102,15 +102,15 @@ export function TripFormPreviewPanel({
           <div
             className={[
               "elev-inset rounded-xl p-3 space-y-1",
-              finance.netProfitUah < 0 ? "bg-[#A67562]/10" : "",
+              finance.netProfitUah < 0 ? "bg-(--color-badge-danger-bg)/10" : "",
             ].join(" ")}
           >
-            <div className="text-xs text-[#5C5850]">Чистий прибуток</div>
+            <div className="text-xs text-(--color-text-muted)">Чистий прибуток</div>
             <div
               data-testid="trip-preview-net-profit"
               className={[
                 "text-xl font-bold tabular-nums",
-                finance.netProfitUah < 0 ? "text-[#8A4233]" : "text-[#355C56]",
+                finance.netProfitUah < 0 ? "text-(--color-danger-deep)" : "text-(--color-accent)",
               ].join(" ")}
             >
               {finance.netProfitUah < 0
@@ -123,7 +123,7 @@ export function TripFormPreviewPanel({
           </div>
         ) : null}
 
-        <dl className="space-y-1.5 pt-2 border-t border-[#DFD8CC]">
+        <dl className="space-y-1.5 pt-2 border-t border-(--color-border)">
           <CalcRow
             muted
             label="Пробіг"

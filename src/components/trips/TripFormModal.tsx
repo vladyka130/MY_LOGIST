@@ -354,7 +354,7 @@ export function TripFormModal({
           {submitError ? (
             <div
               role="alert"
-              className="elev-inset rounded-xl p-3 text-sm font-medium text-[#8A4233]"
+              className="elev-inset rounded-xl p-3 text-sm font-medium text-(--color-danger-deep)"
             >
               <div className="flex items-start gap-2">
                 <span aria-hidden="true">!</span>
@@ -378,7 +378,7 @@ export function TripFormModal({
           {hasPaidAccruals ? (
             <p
               role="note"
-              className="elev-inset rounded-xl p-3 text-xs text-[#5C5850] leading-relaxed"
+              className="elev-inset rounded-xl p-3 text-xs text-(--color-text-muted) leading-relaxed"
             >
               Зарплата або добові за цей рейс вже виплачені. Зміни, які інакше
               обчислюють виплачену суму (фрахт, курс, водій, кілометраж, дні у

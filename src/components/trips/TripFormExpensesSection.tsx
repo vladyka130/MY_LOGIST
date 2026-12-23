@@ -42,7 +42,7 @@ export function TripFormExpensesSection({
       </div>
 
       {expenses.length === 0 ? (
-        <p className="text-xs text-[#7A7469] elev-inset rounded-xl p-3">
+        <p className="text-xs text-(--color-text-faint) elev-inset rounded-xl p-3">
           Витрат немає. Додайте заправку, стоянку чи плату за проїзд — вони
           одразу врахуються в прибутку.
         </p>
@@ -54,14 +54,14 @@ export function TripFormExpensesSection({
               className="elev-inset rounded-xl p-3 space-y-2.5"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#262522]">
+                <span className="text-xs font-semibold text-(--color-text)">
                   Витрата {index + 1}
                 </span>
                 <button
                   type="button"
                   aria-label={`Видалити витрату ${index + 1}`}
                   onClick={() => onRemove(index)}
-                  className="p-1.5 rounded-xl text-[#8A4233] hover:bg-[#A67562]/15 transition cursor-pointer"
+                  className="p-1.5 rounded-xl text-(--color-danger-deep) hover:bg-(--color-badge-danger-bg)/15 transition cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
