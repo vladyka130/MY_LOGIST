@@ -1,0 +1,119 @@
+### Набір ручних HTTP-перевірок для My-LOGIST (розширення REST Client)
+### Перед виконанням запустіть локальний сервер: npm run dev
+
+@baseUrl = http://localhost:3000
+@password = admin1234
+@vehicleId = veh-001
+@tripId = trip-001
+
+### 0. Вхід власника (отримання сесійної cookie my_logist_session)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "password": "{{password}}"
+}
+
+### ---------------------------------------------------------------------------
+### ТРАНСПОРТНІ ЗАСОБИ (/api/vehicles)
+### ---------------------------------------------------------------------------
+
+### 1. GET список ТЗ (200)
+GET {{baseUrl}}/api/vehicles
+
+### 2. GET один ТЗ за id (200)
+GET {{baseUrl}}/api/vehicles/{{vehicleId}}
+
+### 3. GET неіснуючий ТЗ (404)
+GET {{baseUrl}}/api/vehicles/non-existent-vehicle-id
+
+### 4. POST коректне створення ТЗ (201)
+POST {{baseUrl}}/api/vehicles
+Content-Type: application/json
+
+{
+  "plateNumber": "AA 9012 API",
+  "brand": "DAF",
+  "model": "XF 480",
+  "year": 2021,
+  "vin": "XLRTEH4300G123456",
+  "currentOdometerKm": 150000,
+  "fuelNormPer100Km": 31.5,
+  "status": "active"
+}
+
+### 5. POST некоректний ТЗ — короткий VIN і рік текстом (400 + fieldErrors)
+POST {{baseUrl}}/api/vehicles
+Content-Type: application/json
+
+{
+  "plateNumber": "   ",
+  "brand": "D",
+  "model": "",
+  "year": "not-a-year",
+  "vin": "SHORTVIN",
+  "currentOdometerKm": -10,
+  "fuelNormPer100Km": 0
+}
+
+### 6. POST невалідний JSON (400, не 500)
+POST {{baseUrl}}/api/vehicles
+Content-Type: application/json
+
+{ broken json
+
+### 7. PATCH оновлення ТЗ + спроба підмінити id (200, id не змінюється)
+PATCH {{baseUrl}}/api/vehicles/{{vehicleId}}
+Content-Type: application/json
+
+{
+  "id": "hacked-id",
+  "notes": "Перевірка через api.http"
+}
+
+### 8. DELETE неіснуючий ТЗ (404)
+DELETE {{baseUrl}}/api/vehicles/non-existent-vehicle-id
+
+### ---------------------------------------------------------------------------
+### РЕЙСИ (/api/trips)
+### ---------------------------------------------------------------------------
+
+### 9. GET список рейсів (200)
+GET {{baseUrl}}/api/trips
+
+### 10. GET один рейс за id (200)
+GET {{baseUrl}}/api/trips/{{tripId}}
+
+### 11. GET неіснуючий рейс (404)
+GET {{baseUrl}}/api/trips/non-existent-trip-id
+
+### 12. POST некоректний рейс — однакові точки А/Б, нульовий фрахт, відсутня форма оплати (400 + fieldErrors)
+POST {{baseUrl}}/api/trips
+Content-Type: application/json
+
+{
+  "vehicleId": "{{vehicleId}}",
+  "driverId": "drv-001",
+  "counterpartyId": "cnt-001",
+  "origin": "Київ",
+  "destination": "київ",
+  "startDate": "2026-12-10",
+  "endDate": "2026-12-01",
+  "tripDays": 0,
+  "distanceLoadedKm": 0,
+  "distanceEmptyKm": 0,
+  "cargoDescription": "x",
+  "weightLoadedTons": 0,
+  "freightAmount": "abc",
+  "currency": "UAH",
+  "exchangeRate": 1,
+  "paymentForm": ""
+}
+
+### 13. POST порожнє тіло (400, не 500)
+POST {{baseUrl}}/api/trips
+Content-Type: application/json
+
+### 14. DELETE неіснуючий рейс (404)
+DELETE {{baseUrl}}/api/trips/non-existent-trip-id
