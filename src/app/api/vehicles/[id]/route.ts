@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  BodyTooLargeError,
+  InvalidJsonBodyError,
+  readJsonBody,
+} from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { vehicleUpdateSchema } from "@/lib/validators";
 
@@ -58,7 +63,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       );
     }
 
-    const body = (await request.json()) as unknown;
+    const body = await readJsonBody(request);
     const parsed = vehicleUpdateSchema.safeParse(body);
     if (!parsed.success) {
       const fieldErrors: Record<string, string> = {};
@@ -126,7 +131,13 @@ export async function PATCH(request: Request, context: RouteContext) {
     });
 
     return NextResponse.json({ vehicle }, { status: 200 });
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidJsonBodyError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof BodyTooLargeError) {
+      return NextResponse.json({ error: error.message }, { status: 413 });
+    }
     return NextResponse.json(
       { error: "Не вдалося оновити дані транспортного засобу" },
       { status: 500 }

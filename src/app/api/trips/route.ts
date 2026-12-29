@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  BodyTooLargeError,
+  InvalidJsonBodyError,
+  readJsonBody,
+} from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { createTrip, listTrips, TripDomainError } from "@/lib/trips-service";
 import {
@@ -42,7 +47,7 @@ function readIdempotencyKey(request: Request): string | undefined {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as unknown;
+    const body = await readJsonBody(request);
     const parsed = tripInputSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -60,6 +65,12 @@ export async function POST(request: Request) {
     );
     return NextResponse.json({ trip }, { status: created ? 201 : 200 });
   } catch (error) {
+    if (error instanceof InvalidJsonBodyError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof BodyTooLargeError) {
+      return NextResponse.json({ error: error.message }, { status: 413 });
+    }
     if (error instanceof TripDomainError) {
       return NextResponse.json(
         { error: error.message, fieldErrors: error.fieldErrors },

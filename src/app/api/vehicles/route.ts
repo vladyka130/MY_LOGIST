@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  BodyTooLargeError,
+  InvalidJsonBodyError,
+  readJsonBody,
+} from "@/lib/http";
 import { prisma } from "@/lib/prisma";
 import { vehicleCreateSchema } from "@/lib/validators";
 
@@ -44,7 +49,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as unknown;
+    const body = await readJsonBody(request);
     const parsed = vehicleCreateSchema.safeParse(body);
 
     if (!parsed.success) {
@@ -101,7 +106,13 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ vehicle }, { status: 201 });
-  } catch {
+  } catch (error) {
+    if (error instanceof InvalidJsonBodyError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (error instanceof BodyTooLargeError) {
+      return NextResponse.json({ error: error.message }, { status: 413 });
+    }
     return NextResponse.json(
       { error: "Помилка сервера при створенні транспортного засобу" },
       { status: 500 }
